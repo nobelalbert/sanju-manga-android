@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Sanju v1.0.0 — Banking-Safe Android Manga &amp; Manhwa Reader Install Guide</title>
+  <style>
+    :root {
+      --bg-primary: #0e1117;
+      --bg-surface: #161b22;
+      --bg-card: #1c2330;
+      --bg-card-elevated: #232c3d;
+      --accent-primary: #7c4dff;
+      --accent-primary-soft: rgba(124, 77, 255, 0.16);
+      --accent-primary-border: rgba(124, 77, 255, 0.42);
+      --accent-secondary: #00bfa5;
+      --accent-secondary-soft: rgba(0, 191, 165, 0.14);
+      --accent-secondary-border: rgba(0, 191, 165, 0.38);
+      --status-online: #00e676;
+      --status-online-bg: rgba(0, 230, 118, 0.13);
+      --status-warning: #ffb300;
+      --status-warning-bg: rgba(255, 179, 0, 0.12);
+      --status-error: #ff5252;
+      --status-error-bg: rgba(255, 82, 82, 0.13);
+      --text-primary: #f0f6fc;
+      --text-secondary: #9ba6b8;
+      --text-tertiary: #6e7b8f;
+      --divider: #2a3444;
+      --radius: 18px;
+      --radius-sm: 12px;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      min-height: 100vh;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      font-size: 15px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: 64px;
+    }
+
+    .bg-glow {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(680px 380px at 14% -6%, rgba(124, 77, 255, 0.18), transparent 65%),
+        radial-gradient(640px 360px at 88% -4%, rgba(0, 191, 165, 0.14), transparent 65%),
+        radial-gradient(500px 300px at 50% 30%, rgba(0, 230, 118, 0.05), transparent 72%);
+      z-index: 0;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 22px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .hero {
+      background: linear-gradient(155deg, rgba(28, 35, 48, 0.96), rgba(22, 27, 34, 0.94));
+      border: 1px solid var(--accent-primary-border);
+      border-radius: 22px;
+      padding: 24px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .hero-top {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo-badge {
+      width: 58px;
+      height: 58px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #7c4dff, #00bfa5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 8px 22px rgba(124, 77, 255, 0.35);
+    }
+
+    .logo-badge svg {
+      width: 34px;
+      height: 34px;
+    }
+
+    .hero h1 {
+      font-size: clamp(21px, 4.2vw, 30px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.18;
+    }
+
+    .hero-sub {
+      color: var(--text-secondary);
+      font-size: 14.5px;
+      margin-top: 4px;
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 650;
+      letter-spacing: 0.01em;
+    }
+
+    .pill-violet {
+      background: var(--accent-primary-soft);
+      border: 1px solid var(--accent-primary-border);
+      color: #d1c4ff;
+    }
+
+    .pill-teal {
+      background: var(--accent-secondary-soft);
+      border: 1px solid var(--accent-secondary-border);
+      color: #80f0df;
+    }
+
+    .pill-green {
+      background: var(--status-online-bg);
+      border: 1px solid rgba(0, 230, 118, 0.38);
+      color: #98f8c4;
+    }
+
+    .pill-amber {
+      background: var(--status-warning-bg);
+      border: 1px solid rgba(255, 179, 0, 0.4);
+      color: #ffe082;
+    }
+
+    .pill-red {
+      background: var(--status-error-bg);
+      border: 1px solid rgba(255, 82, 82, 0.42);
+      color: #ffb3b3;
+    }
+
+    .nav-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--divider);
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
+    }
+
+    .nav-link:hover {
+      color: var(--text-primary);
+      border-color: var(--accent-primary);
+      background: var(--bg-card-elevated);
+    }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--divider);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.32);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .card-tier1 {
+      border-color: var(--accent-secondary-border);
+      background: linear-gradient(180deg, rgba(16, 53, 48, 0.35), var(--bg-surface) 48%);
+    }
+
+    .card-recovery {
+      border-color: rgba(255, 82, 82, 0.44);
+      background: linear-gradient(180deg, rgba(66, 20, 28, 0.55), var(--bg-surface) 52%);
+    }
+
+    .section-kicker {
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-secondary);
+    }
+
+    .section-kicker.violet { color: #b39ddb; }
+    .section-kicker.amber { color: var(--status-warning); }
+    .section-kicker.red { color: #ff8a80; }
+
+    .card h2 {
+      font-size: 19px;
+      font-weight: 760;
+      letter-spacing: -0.015em;
+      color: var(--text-primary);
+    }
+
+    .lead {
+      color: var(--text-secondary);
+      font-size: 14.5px;
+    }
+
+    .callout {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--divider);
+      font-size: 14px;
+      color: var(--text-primary);
+    }
+
+    .callout-good {
+      background: rgba(0, 191, 165, 0.09);
+      border-color: var(--accent-secondary-border);
+    }
+
+    .callout-warn {
+      background: var(--status-warning-bg);
+      border-color: rgba(255, 179, 0, 0.42);
+    }
+
+    .callout-danger {
+      background: var(--status-error-bg);
+      border-color: rgba(255, 82, 82, 0.46);
+    }
+
+    .callout h3 {
+      font-size: 14.5px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .callout-good h3 { color: #80f0df; }
+    .callout-warn h3 { color: #ffe082; }
+    .callout-danger h3 { color: #ffb3b3; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 720px) {
+      .grid-2 {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--divider);
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 580px;
+      font-size: 13.8px;
+    }
+
+    th,
+    td {
+      text-align: left;
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--divider);
+      vertical-align: top;
+    }
+
+    thead th {
+      background: var(--bg-card-elevated);
+      color: var(--text-primary);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.01em;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    .tag-safe {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--status-online-bg);
+      color: #98f8c4;
+      border: 1px solid rgba(0, 230, 118, 0.35);
+    }
+
+    .tag-risk {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--status-error-bg);
+      color: #ffb3b3;
+      border: 1px solid rgba(255, 82, 82, 0.4);
+    }
+
+    .steps {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      counter-reset: step-counter;
+    }
+
+    .steps li {
+      counter-increment: step-counter;
+      position: relative;
+      padding: 14px 16px 14px 54px;
+      background: var(--bg-card);
+      border: 1px solid var(--divider);
+      border-radius: var(--radius-sm);
+      font-size: 14.2px;
+    }
+
+    .steps li::before {
+      content: counter(step-counter);
+      position: absolute;
+      left: 14px;
+      top: 14px;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--accent-primary);
+      color: #ffffff;
+      font-weight: 750;
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .steps.steps-teal li::before {
+      background: var(--accent-secondary);
+      color: #071916;
+    }
+
+    .steps.steps-red li::before {
+      background: var(--status-error);
+      color: #ffffff;
+    }
+
+    .steps li.step-critical {
+      border-color: rgba(255, 179, 0, 0.55);
+      background: rgba(255, 179, 0, 0.08);
+    }
+
+    .steps li.step-critical::before {
+      background: var(--status-warning);
+      color: #1c1300;
+    }
+
+    .step-title {
+      display: block;
+      font-weight: 720;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .step-desc {
+      color: var(--text-secondary);
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      font-size: 12.8px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(14, 17, 23, 0.85);
+      border: 1px solid var(--divider);
+      color: #d1c4ff;
+    }
+
+    .code-block {
+      background: var(--bg-primary);
+      border: 1px solid var(--divider);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.8px;
+      color: #80f0df;
+      line-height: 1.5;
+    }
+
+    .checklist {
+      list-style: none;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    @media (min-width: 680px) {
+      .checklist {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .checklist li {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--divider);
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    .checklist strong {
+      color: var(--text-primary);
+    }
+
+    footer {
+      text-align: center;
+      color: var(--text-tertiary);
+      font-size: 12.8px;
+      padding-top: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <main class="wrap">
+    <!-- HERO -->
+    <header class="hero">
+      <div class="hero-top">
+        <div class="logo-badge" aria-hidden="true">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M18 3L30 8V17.5C30 24.9 24.9 30.8 18 33C11.1 30.8 6 24.9 6 17.5V8L18 3Z" fill="rgba(14,17,23,0.88)" stroke="#F0F6FC" stroke-width="2" />
+            <path d="M12.5 13.5H23.5M12.5 18H21M12.5 22.5H18.5" stroke="#00E676" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </div>
+        <div>
+          <h1>Sanju v1.0.0 — Banking-Safe Manga &amp; Manhwa Reader</h1>
+          <p class="hero-sub">
+            Zero-privilege Android reader (<code>com.sanju.manga</code>) engineered to coexist peacefully with mobile banking apps, Samsung Knox, and Google Play Protect.
+          </p>
+        </div>
+      </div>
+
+      <div class="badges">
+        <span class="pill pill-green">1 Permission: INTERNET Only</span>
+        <span class="pill pill-violet">Release-Signed &amp; R8 Minified</span>
+        <span class="pill pill-teal">Zero Storage Permissions (SAF Import)</span>
+        <span class="pill pill-amber">0 Background Services</span>
+        <span class="pill pill-red">Zero Anti-Fraud Evasion</span>
+      </div>
+
+      <nav class="nav-bar" aria-label="Guide sections">
+        <a class="nav-link" href="#why-banking-safe">1. Sanju vs Stock Kotatsu</a>
+        <a class="nav-link" href="#tier-1">2. Tier 1 Zero-Sideload</a>
+        <a class="nav-link" href="#kotatsu-migration">3. Kotatsu Backup Import</a>
+        <a class="nav-link" href="#samsung-install">4. Samsung Galaxy Install</a>
+        <a class="nav-link" href="#device-recovery">5. Device Recovery Steps</a>
+      </nav>
+    </header>
+
+    <!-- SECTION 1: SANJU VS KOTATSU -->
+    <section class="card" id="why-banking-safe">
+      <div class="section-kicker violet">Section 1 · Architecture &amp; Permission Comparison</div>
+      <h2>Why Sanju v1.0.0 Is Banking-Safe vs Stock Kotatsu</h2>
+      <p class="lead">
+        Banking apps use Runtime Application Self-Protection (RASP), Google Play Integrity, and Samsung Knox heuristics to lock out devices hosting sideloaded apps with malware-adjacent capabilities. Sanju achieves banking compatibility strictly through <strong>minimal-privilege, sandboxed engineering</strong> — never by spoofing or evading security checks.
+      </p>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Security / Risk Signal</th>
+              <th>Sanju v1.0.0 (Banking-Safe)</th>
+              <th>Stock Kotatsu (v7.x)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Total Requested Permissions</strong></td>
+              <td><span class="tag-safe">1 Permission</span><br /><code>android.permission.INTERNET</code> only</td>
+              <td><span class="tag-risk">22 Permissions</span><br />Includes package installer, app enumeration, storage, notifications, foreground services &amp; boot receivers</td>
+            </tr>
+            <tr>
+              <td><strong><code>REQUEST_INSTALL_PACKAGES</code></strong><br /><span style="color:var(--text-tertiary);font-size:12.5px;">Self-updater / silent APK installer privilege</span></td>
+              <td><span class="tag-safe">Absent</span></td>
+              <td><span class="tag-risk">Requested</span><br />Commonly flagged by banking RASP as a dropper capability</td>
+            </tr>
+            <tr>
+              <td><strong><code>QUERY_ALL_PACKAGES</code></strong><br /><span style="color:var(--text-tertiary);font-size:12.5px;">Full installed-app reconnaissance</span></td>
+              <td><span class="tag-safe">Absent</span></td>
+              <td><span class="tag-risk">Requested</span><br />Allows enumerating installed banking apps on the device</td>
+            </tr>
+            <tr>
+              <td><strong>Storage / File Permissions</strong><br /><span style="color:var(--text-tertiary);font-size:12.5px;"><code>MANAGE_EXTERNAL_STORAGE</code> / external storage</span></td>
+              <td><span class="tag-safe">Zero Storage Permissions</span><br />Uses Android SAF picker for single-file backup import</td>
+              <td>Requests external storage / media access for local files &amp; backups</td>
+            </tr>
+            <tr>
+              <td><strong>Background &amp; Accessibility Services</strong></td>
+              <td><span class="tag-safe">0 Services</span><br />No Accessibility, VPN, Overlay, SMS, or Notification Listener services</td>
+              <td>Declares foreground &amp; background services (downloads, sync, workers)</td>
+            </tr>
+            <tr>
+              <td><strong>Manifest &amp; Build Hardening</strong></td>
+              <td><span class="tag-safe">Hardened Release Build</span><br /><code>allowBackup="false"</code>, <code>usesCleartextTraffic="false"</code>, <code>isDebuggable=false</code>, R8 minified, release-signed, verified by <code>apksigner</code> + <code>aapt2</code></td>
+              <td>Broader feature surface; backup/cleartext allowances for legacy sources</td>
+            </tr>
+            <tr>
+              <td><strong>In-App WebView Sandbox</strong></td>
+              <td><span class="tag-safe">Locked Down</span><br /><code>allowFileAccess=false</code>, <code>allowContentAccess=false</code>, <code>MIXED_CONTENT_NEVER_ALLOW</code></td>
+              <td>General-purpose WebView for source bypasses &amp; cookies</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout callout-good">
+        <h3>Audited Automatically on Every Build</h3>
+        Every release build of <code>Sanju-BankingSafe-v1.0.0.apk</code> passes both pre-build manifest/Gradle checks and post-build compiled APK verification (<code>apksigner verify</code> + <code>aapt2 dump badging</code> + <code>aapt2 dump xmltree</code>) proving <code>debuggable=false</code>, <code>0</code> services, and <code>INTERNET</code>-only permissions.
+      </div>
+    </section>
+
+    <!-- SECTION 2: TIER 1 ZERO-SIDELOAD REMINDER -->
+    <section class="card card-tier1" id="tier-1">
+      <div class="section-kicker">Section 2 · Recommended First (Zero Sideloading)</div>
+      <h2>Tier 1 — Zero-Sideload Native OS Option</h2>
+      <p class="lead">
+        Under the <strong>Banking-Safe Mobile Engineering Standard</strong>, always prefer zero-sideload native OS options on a primary banking phone whenever feasible before installing any APK from outside Google Play.
+      </p>
+
+      <div class="grid-2">
+        <div class="callout callout-good">
+          <h3>Android Private DNS (Built-In, Zero Apps)</h3>
+          Go to <code>Settings &gt; Connections &gt; More connection settings &gt; Private DNS</code>, select <strong>Private DNS provider hostname</strong>, and enter a trusted DNS-over-TLS resolver (e.g., <code>dns.adguard-dns.com</code>). Requires zero sideloading and zero elevated permissions.
+        </div>
+        <div class="callout">
+          <h3>Trusted Play Store Browser / PWA</h3>
+          Reading manga portals in a Play Store browser (such as Chrome, Firefox, or Brave) with Private DNS enabled leaves zero third-party APK footprint on your device and keeps Samsung Auto Blocker undisturbed.
+        </div>
+      </div>
+
+      <div class="callout callout-warn">
+        <h3>Sideloading Transparency Notice for Banking Devices</h3>
+        Even a 100% clean, <code>INTERNET</code>-only, release-signed APK is still a sideloaded app (not distributed via Google Play). While Sanju eliminates the permissions and services that trigger banking anti-fraud blocks, keep <strong>Samsung Auto Blocker ON</strong>, <strong>Google Play Protect ON</strong>, and <strong>Developer Options / USB Debugging OFF</strong> at all times.
+      </div>
+    </section>
+
+    <!-- SECTION 3: KOTATSU BACKUP EXPORT -> SANJU IMPORT -->
+    <section class="card" id="kotatsu-migration">
+      <div class="section-kicker violet">Section 3 · Seamless Library Migration</div>
+      <h2>Kotatsu Backup Export &rarr; Sanju Import (Zero Storage Permissions)</h2>
+      <p class="lead">
+        Bring your existing Kotatsu 7.2 library, favorites, categories, and reading progress into Sanju in under a minute without granting broad storage access.
+      </p>
+
+      <ol class="steps steps-teal">
+        <li>
+          <span class="step-title">Export Your Backup from Kotatsu 7.2</span>
+          <span class="step-desc">
+            Open <strong>Kotatsu</strong> &rarr; tap <code>Settings</code> &rarr; <code>Backup &amp; restore</code> &rarr; <strong>Create backup</strong>. Save the exported <code>.bk.zip</code> (or <code>.json</code>) file to your phone's <code>Downloads</code> or <code>Documents</code> folder.
+          </span>
+        </li>
+        <li>
+          <span class="step-title">Open Sanju's Library Tab</span>
+          <span class="step-desc">
+            Launch <strong>Sanju</strong>, switch to the <strong>Library</strong> tab on the bottom navigation bar, and tap <strong>Import Backup</strong> (Kotatsu <code>.bk.zip</code> / <code>.json</code>).
+          </span>
+        </li>
+        <li>
+          <span class="step-title">Select the Backup via Android's System File Picker</span>
+          <span class="step-desc">
+            Choose your exported <code>.bk.zip</code> or <code>.json</code> file in the native Android file picker. Sanju reads only that single file through Android's <strong>Storage Access Framework (SAF)</strong> — <strong>zero storage permissions</strong> (no <code>READ_EXTERNAL_STORAGE</code>, no <code>MANAGE_EXTERNAL_STORAGE</code>) are ever requested.
+          </span>
+        </li>
+        <li>
+          <span class="step-title">Verify Your Imported Library (Optional: Uninstall Kotatsu)</span>
+          <span class="step-desc">
+            Confirm your favorites, categories, and chapter progress appear in Sanju's <strong>Library</strong> tab. Once verified, you can safely uninstall stock Kotatsu to remove its 22 permissions from your banking phone.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <!-- SECTION 4: SAMSUNG GALAXY BANKING-SAFE APK INSTALL -->
+    <section class="card" id="samsung-install">
+      <div class="section-kicker amber">Section 4 · Tier 2 Sandboxed Release APK</div>
+      <h2>Banking-Safe APK Installation on Samsung Galaxy</h2>
+      <p class="lead">
+        Follow these exact steps to install <code>Sanju-BankingSafe-v1.0.0.apk</code> cleanly without enabling Developer Options or leaving Samsung security defenses lowered.
+      </p>
+
+      <ol class="steps">
+        <li>
+          <span class="step-title">Download &amp; Verify the Signed Release Artifact</span>
+          <span class="step-desc">
+            Download the <code>Sanju-BankingSafe-release-apk</code> artifact from the GitHub Actions workflow run (containing <code>Sanju-BankingSafe-v1.0.0.apk</code> and <code>SHA256SUMS-sanju.txt</code>). Never install an unsigned or debug APK.
+          </span>
+        </li>
+        <li>
+          <span class="step-title">Transfer the APK Without USB Debugging or ADB</span>
+          <span class="step-desc">
+            Download the APK directly on your Samsung phone, or copy it via <strong>Quick Share</strong>, <strong>Google Drive</strong>, or standard <strong>USB File Transfer (MTP)</strong>. Do <strong>NOT</strong> enable Developer Options, USB Debugging, or Wireless Debugging.
+          </span>
+        </li>
+        <li>
+          <span class="step-title">Temporarily Pause Samsung Auto Blocker (Only If Prompted)</span>
+          <span class="step-desc">
+            Open <strong>My Files &gt; Downloads</strong> and tap <code>Sanju-BankingSafe-v1.0.0.apk</code>. If Samsung <strong>Auto Blocker</strong> blocks installation: open <code>Settings &gt; Security and privacy &gt; Auto Blocker</code>, temporarily toggle it <strong>OFF</strong> solely for this install, return to <strong>My Files</strong>, and tap <strong>Install</strong>.
+          </span>
+        </li>
+        <li class="step-critical">
+          <span class="step-title">MANDATORY: Turn Samsung Auto Blocker RIGHT BACK ON Immediately</span>
+          <span class="step-desc">
+            The moment installation finishes, return immediately to <code>Settings &gt; Security and privacy &gt; Auto Blocker</code> and toggle <strong>Auto Blocker ON</strong>. Confirm <strong>Google Play Protect</strong> is <strong>ON</strong> and <strong>Developer Options</strong> remain <strong>OFF</strong>.
+          </span>
+        </li>
+      </ol>
+
+      <div class="callout">
+        <h3>Optional PC Verification Before Transfer (PowerShell)</h3>
+        <div class="code-block">powershell -ExecutionPolicy Bypass -File .\tests\verify-sanju-safety.ps1 -ApkPath .\Sanju-BankingSafe-v1.0.0.apk</div>
+      </div>
+
+      <ul class="checklist" aria-label="Post-install safety verification">
+        <li><strong>Samsung Auto Blocker:</strong> ON</li>
+        <li><strong>Google Play Protect:</strong> ON (scan clean)</li>
+        <li><strong>Developer Options / USB Debugging:</strong> OFF</li>
+        <li><strong>Sanju Permissions:</strong> Only <code>INTERNET</code> (no runtime prompts)</li>
+      </ul>
+    </section>
+
+    <!-- SECTION 5: DEVICE RECOVERY STEPS -->
+    <section class="card card-recovery" id="device-recovery">
+      <div class="section-kicker red">Section 5 · Device Safety Policy Recovery Reference</div>
+      <h2>User Device Recovery Steps (If a Banking App Previously Flagged Your Phone)</h2>
+      <p class="lead">
+        If a banking app previously blocked access after an older Accessibility-based, high-privilege, or debug-signed APK, follow these steps (from <code>DEVICE_SAFETY_POLICY.md</code> Section 5) to restore a verified clean device posture:
+      </p>
+
+      <ol class="steps steps-red">
+        <li>
+          <span class="step-title">Disable &amp; Uninstall Legacy or High-Risk APKs</span>
+          <span class="step-desc">
+            Open <code>Settings &gt; Accessibility &gt; Installed apps</code> and turn <strong>OFF</strong> any third-party Accessibility service. Uninstall any legacy v1.0.0 / debug / high-privilege APKs completely via <code>Settings &gt; Apps</code>.
+          </span>
+        </li>
+        <li>
+          <span class="step-title">Turn OFF Developer Options &amp; All Debugging</span>
+          <span class="step-desc">
+            Open <code>Settings &gt; Developer options</code>, disable <strong>USB debugging</strong> and <strong>Wireless debugging</strong>, then toggle <strong>Developer options</strong> itself <strong>OFF</strong>.
+          </span>
+        </li>
+        <li>
+          <span class="step-title">Re-Enable Samsung Auto Blocker &amp; Google Play Protect</span>
+          <span class="step-desc">
+            <strong>Samsung devices:</strong> Open <code>Settings &gt; Security and privacy &gt; Auto Blocker</code> and turn <strong>Auto Blocker ON</strong>.<br />
+            <strong>All Android devices:</strong> Open <code>Google Play Store &gt; Profile icon &gt; Play Protect &gt; Settings (gear)</code>, verify <strong>Scan apps with Play Protect</strong> is <strong>ON</strong>, and run a manual scan.
+          </span>
+        </li>
+        <li>
+          <span class="step-title">Reboot &amp; Re-Open Your Banking App</span>
+          <span class="step-desc">
+            Restart your phone so all cached Accessibility/ADB security states clear cleanly. Re-open your banking app (if the bank placed a temporary security hold, complete their in-app verification or contact bank support to confirm the device is clean).
+          </span>
+        </li>
+        <li>
+          <span class="step-title">Going Forward</span>
+          <span class="step-desc">
+            Prefer <strong>Tier 1 (Android Private DNS + Play Store browser)</strong> with zero sideloading whenever possible. When installing verified release-signed <strong>Sanju v1.0.0</strong>, always turn <strong>Samsung Auto Blocker right back ON</strong> immediately after installation completes.
+          </span>
+        </li>
+      </ol>
+    </section>
+
+    <footer>
+      Sanju Banking-Safe Android Manga &amp; Manhwa Reader (<code>com.sanju.manga</code> v1.0.0) · Enforces the Banking-Safe Mobile Engineering Standard
+    </footer>
+  </main>
+</body>
+</html>

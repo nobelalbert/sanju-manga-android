@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Core Dark AMOLED-Friendly Palette -->
+    <color name="bg_primary">#0E1117</color>
+    <color name="bg_surface">#161B22</color>
+    <color name="bg_card">#1C2330</color>
+    <color name="bg_card_elevated">#232C3D</color>
+    <color name="bg_hud_overlay">#E60E1117</color>
+    <color name="bg_badge_dark">#CC0E1117</color>
+
+    <!-- Brand & Accents -->
+    <color name="accent_primary">#7C4DFF</color>
+    <color name="accent_primary_container">#2A1F4D</color>
+    <color name="accent_secondary">#00BFA5</color>
+    <color name="accent_secondary_container">#103530</color>
+    <color name="status_warning">#FFB300</color>
+    <color name="status_warning_bg">#33FFB300</color>
+    <color name="status_error">#FF5252</color>
+    <color name="status_error_bg">#33FF5252</color>
+    <color name="status_online">#00E676</color>
+    <color name="status_online_bg">#2600E676</color>
+
+    <!-- Typography & Dividers -->
+    <color name="text_primary">#F0F6FC</color>
+    <color name="text_secondary">#9BA6B8</color>
+    <color name="text_tertiary">#6E7B8F</color>
+    <color name="divider">#2A3444</color>
+
+    <!-- Format Badges -->
+    <color name="badge_manhwa">#7C4DFF</color>
+    <color name="badge_manga">#00BFA5</color>
+    <color name="badge_manhua">#FF6D00</color>
+    <color name="badge_comic">#2979FF</color>
+
+    <!-- Pure helpers -->
+    <color name="black">#000000</color>
+    <color name="white">#FFFFFF</color>
+    <color name="transparent">#00000000</color>
+</resources>

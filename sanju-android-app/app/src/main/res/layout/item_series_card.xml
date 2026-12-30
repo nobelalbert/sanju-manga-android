@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="4dp"
+    android:clickable="true"
+    android:focusable="true"
+    app:cardBackgroundColor="@color/bg_card"
+    app:cardCornerRadius="10dp"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/divider"
+    app:strokeWidth="1dp">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <!-- Tall 2:3 Kotatsu Cover Image -->
+        <ImageView
+            android:id="@+id/coverImage"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:contentDescription="@string/cd_cover"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_placeholder_cover"
+            app:layout_constraintDimensionRatio="2:3"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <!-- Bottom Gradient Scrim -->
+        <View
+            android:layout_width="0dp"
+            android:layout_height="84dp"
+            android:background="@drawable/bg_cover_scrim"
+            app:layout_constraintBottom_toBottomOf="@id/coverImage"
+            app:layout_constraintEnd_toEndOf="@id/coverImage"
+            app:layout_constraintStart_toStartOf="@id/coverImage" />
+
+        <!-- Top-Left Format Badge -->
+        <TextView
+            android:id="@+id/formatBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_badge_pill"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:textColor="@color/white"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            app:layout_constraintStart_toStartOf="@id/coverImage"
+            app:layout_constraintTop_toTopOf="@id/coverImage" />
+
+        <!-- Top-Right Rating or Progress Badge -->
+        <TextView
+            android:id="@+id/ratingBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="6dp"
+            android:background="@drawable/bg_badge_pill"
+            android:backgroundTint="@color/bg_badge_dark"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="2dp"
+            android:textColor="@color/status_warning"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="@id/coverImage"
+            app:layout_constraintTop_toTopOf="@id/coverImage" />
+
+        <!-- Optional Last Read Chapter Pill (Library) -->
+        <TextView
+            android:id="@+id/progressBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:layout_marginBottom="4dp"
+            android:background="@drawable/bg_badge_pill"
+            android:backgroundTint="@color/accent_secondary"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="1dp"
+            android:textColor="@color/bg_primary"
+            android:textSize="9sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:layout_constraintBottom_toTopOf="@id/titleText"
+            app:layout_constraintStart_toStartOf="@id/coverImage" />
+
+        <!-- Bottom 2-line Crisp Title -->
+        <TextView
+            android:id="@+id/titleText"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:lineSpacingExtra="1dp"
+            android:maxLines="2"
+            android:paddingHorizontal="7dp"
+            android:paddingBottom="7dp"
+            android:shadowColor="@color/black"
+            android:shadowDx="0"
+            android:shadowDy="1"
+            android:shadowRadius="3"
+            android:textColor="@color/text_primary"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:layout_constraintBottom_toBottomOf="@id/coverImage"
+            app:layout_constraintEnd_toEndOf="@id/coverImage"
+            app:layout_constraintStart_toStartOf="@id/coverImage" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>

@@ -1,0 +1,277 @@
+name: Build Sanju Banking-Safe Release APK
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'sanju-android-app/**'
+      - '.github/workflows/build-sanju-apk.yml'
+  pull_request:
+    paths:
+      - 'sanju-android-app/**'
+      - '.github/workflows/build-sanju-apk.yml'
+  workflow_dispatch:
+
+jobs:
+  build-sanju-apk:
+    name: Safety Audit, Test & Build Sanju Banking-Safe Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Device Safety Pre-Build Audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          MANIFEST="sanju-android-app/app/src/main/AndroidManifest.xml"
+          GRADLE_FILE="sanju-android-app/app/build.gradle.kts"
+
+          echo "=== Auditing AndroidManifest.xml ==="
+          if [ ! -f "$MANIFEST" ]; then
+            echo "FAIL: Missing manifest at $MANIFEST"
+            exit 1
+          fi
+
+          MANIFEST_ACTIVE=$(python3 -c '
+          import re, sys
+          with open(sys.argv[1], "r", encoding="utf-8") as f:
+              text = f.read()
+          print(re.sub(r"<!--.*?-->", "", text, flags=re.S))
+          ' "$MANIFEST")
+
+          BANNED_PATTERNS=(
+            "BIND_ACCESSIBILITY_SERVICE"
+            "AccessibilityService"
+            "SYSTEM_ALERT_WINDOW"
+            "BIND_DEVICE_ADMIN"
+            "REQUEST_INSTALL_PACKAGES"
+            "PACKAGE_USAGE_STATS"
+            "WRITE_SETTINGS"
+            "QUERY_ALL_PACKAGES"
+            "READ_SMS"
+            "RECEIVE_SMS"
+            "BIND_NOTIFICATION_LISTENER_SERVICE"
+            "BIND_VPN_SERVICE"
+            "MANAGE_EXTERNAL_STORAGE"
+            "<service"
+            "debuggable=\"true\""
+          )
+          for pattern in "${BANNED_PATTERNS[@]}"; do
+            if printf '%s\n' "$MANIFEST_ACTIVE" | grep -qE "$pattern"; then
+              echo "FAIL: Banned pattern '$pattern' found in $MANIFEST"
+              exit 1
+            fi
+          done
+
+          PERM_COUNT=$(printf '%s\n' "$MANIFEST_ACTIVE" | grep -c "<uses-permission" || true)
+          if [ "$PERM_COUNT" -ne 1 ]; then
+            echo "FAIL: Expected exactly 1 <uses-permission> in $MANIFEST, found $PERM_COUNT"
+            exit 1
+          fi
+          printf '%s\n' "$MANIFEST_ACTIVE" | grep -q 'android.permission.INTERNET' || {
+            echo "FAIL: Missing android.permission.INTERNET in $MANIFEST"
+            exit 1
+          }
+          printf '%s\n' "$MANIFEST_ACTIVE" | grep -q 'android:allowBackup="false"' || {
+            echo "FAIL: Missing android:allowBackup=\"false\" in $MANIFEST"
+            exit 1
+          }
+          printf '%s\n' "$MANIFEST_ACTIVE" | grep -q 'android:usesCleartextTraffic="false"' || {
+            echo "FAIL: Missing android:usesCleartextTraffic=\"false\" in $MANIFEST"
+            exit 1
+          }
+
+          echo "=== Auditing app/build.gradle.kts ==="
+          if [ ! -f "$GRADLE_FILE" ]; then
+            echo "FAIL: Missing Gradle build file at $GRADLE_FILE"
+            exit 1
+          fi
+          grep -q 'isDebuggable = false' "$GRADLE_FILE" || {
+            echo "FAIL: Missing isDebuggable = false in $GRADLE_FILE"
+            exit 1
+          }
+          grep -q 'isMinifyEnabled = true' "$GRADLE_FILE" || {
+            echo "FAIL: Missing isMinifyEnabled = true in $GRADLE_FILE"
+            exit 1
+          }
+          grep -q 'signingConfigs' "$GRADLE_FILE" || {
+            echo "FAIL: Missing signingConfigs block in $GRADLE_FILE"
+            exit 1
+          }
+
+          echo "PASS: Sanju Device Safety Pre-Build Audit succeeded."
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.10.2
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
+      - name: Prepare Release Signing Keystore
+        shell: bash
+        env:
+          SECRET_KEYSTORE_B64: ${{ secrets.SANJU_KEYSTORE_BASE64 }}
+          SECRET_KEYSTORE_PASS: ${{ secrets.SANJU_KEYSTORE_PASSWORD }}
+          SECRET_KEY_ALIAS: ${{ secrets.SANJU_KEY_ALIAS }}
+          SECRET_KEY_PASS: ${{ secrets.SANJU_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KEYSTORE_PATH="${RUNNER_TEMP}/sanju-release.p12"
+
+          if [ -n "${SECRET_KEYSTORE_B64}" ]; then
+            echo "Using configured release signing keystore from GitHub Secrets."
+            printf '%s' "${SECRET_KEYSTORE_B64}" | base64 --decode > "${KEYSTORE_PATH}"
+            KEYSTORE_PASS="${SECRET_KEYSTORE_PASS}"
+            KEY_ALIAS="${SECRET_KEY_ALIAS:-sanju-release}"
+            KEY_PASS="${SECRET_KEY_PASS:-${KEYSTORE_PASS}}"
+          else
+            echo "Generating ephemeral RSA-2048 PKCS12 release keystore for CI build."
+            KEYSTORE_PASS="$(openssl rand -hex 24)"
+            echo "::add-mask::${KEYSTORE_PASS}"
+            KEY_ALIAS="sanju-release"
+            KEY_PASS="${KEYSTORE_PASS}"
+            keytool -genkeypair \
+              -storetype PKCS12 \
+              -keystore "${KEYSTORE_PATH}" \
+              -alias "${KEY_ALIAS}" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "${KEYSTORE_PASS}" \
+              -keypass "${KEY_PASS}" \
+              -dname "CN=Sanju Banking-Safe Reader, OU=Mobile Security, O=Sanju, L=Unknown, ST=Unknown, C=US"
+          fi
+
+          chmod 600 "${KEYSTORE_PATH}"
+          {
+            echo "SANJU_KEYSTORE_PATH=${KEYSTORE_PATH}"
+            echo "SANJU_KEYSTORE_PASSWORD=${KEYSTORE_PASS}"
+            echo "SANJU_KEY_ALIAS=${KEY_ALIAS}"
+            echo "SANJU_KEY_PASSWORD=${KEY_PASS}"
+          } >> "${GITHUB_ENV}"
+
+      - name: Bootstrap Gradle wrapper
+        working-directory: sanju-android-app
+        run: |
+          gradle wrapper --gradle-version 8.10.2
+          chmod +x gradlew
+
+      - name: Run unit tests and assemble Release APK
+        working-directory: sanju-android-app
+        run: ./gradlew test assembleRelease
+
+      - name: Post-Build Compiled APK Safety Verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          RELEASE_DIR="sanju-android-app/app/build/outputs/apk/release"
+          APK_PATH="${RELEASE_DIR}/app-release.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "FAIL: Expected signed release APK not found at $APK_PATH"
+            ls -la "$RELEASE_DIR" || true
+            exit 1
+          fi
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS_DIR=$(find "$SDK_ROOT/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)
+          AAPT2="${BUILD_TOOLS_DIR}/aapt2"
+          APKSIGNER="${BUILD_TOOLS_DIR}/apksigner"
+
+          if [ ! -x "$AAPT2" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "FAIL: Android build-tools (aapt2 / apksigner) not found under $SDK_ROOT/build-tools"
+            exit 1
+          fi
+
+          echo "=== 1. Verifying APK signature with apksigner ==="
+          "$APKSIGNER" verify --verbose --print-certs "$APK_PATH"
+
+          echo "=== 2. Auditing compiled APK badging with aapt2 ==="
+          BADGING=$("$AAPT2" dump badging "$APK_PATH")
+          echo "$BADGING"
+
+          if echo "$BADGING" | grep -q "application-debuggable"; then
+            echo "FAIL: Compiled APK has application-debuggable flag set!"
+            exit 1
+          fi
+
+          # Every declared permission must be android.permission.INTERNET
+          # (plus AndroidX's package-private DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)
+          HAS_INTERNET=0
+          while IFS= read -r line; do
+            PERM=$(echo "$line" | sed -n "s/^uses-permission[^:]*: name='\([^']*\)'.*/\1/p")
+            [ -z "$PERM" ] && continue
+            echo "Detected uses-permission: $PERM"
+            if [ "$PERM" = "android.permission.INTERNET" ]; then
+              HAS_INTERNET=1
+            elif [ "$PERM" = "com.sanju.manga.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION" ]; then
+              echo "Allowed AndroidX package-private signature permission: $PERM"
+            else
+              echo "FAIL: Unauthorized permission found in compiled APK: $PERM"
+              exit 1
+            fi
+          done < <(echo "$BADGING" | grep -E "^uses-permission(-sdk-23)?:" || true)
+
+          if [ "$HAS_INTERNET" -ne 1 ]; then
+            echo "FAIL: Compiled APK is missing android.permission.INTERNET"
+            exit 1
+          fi
+
+          echo "=== 3. Auditing binary AndroidManifest.xml with aapt2 xmltree ==="
+          XMLTREE=$("$AAPT2" dump xmltree "$APK_PATH" --file AndroidManifest.xml)
+          BANNED_XML_PATTERNS=(
+            "BIND_ACCESSIBILITY_SERVICE"
+            "AccessibilityService"
+            "SYSTEM_ALERT_WINDOW"
+            "BIND_DEVICE_ADMIN"
+            "REQUEST_INSTALL_PACKAGES"
+            "PACKAGE_USAGE_STATS"
+            "WRITE_SETTINGS"
+            "QUERY_ALL_PACKAGES"
+            "READ_SMS"
+            "RECEIVE_SMS"
+            "BIND_NOTIFICATION_LISTENER_SERVICE"
+            "BIND_VPN_SERVICE"
+            "MANAGE_EXTERNAL_STORAGE"
+          )
+          for pattern in "${BANNED_XML_PATTERNS[@]}"; do
+            if echo "$XMLTREE" | grep -q "$pattern"; then
+              echo "FAIL: Banned symbol '$pattern' found in compiled APK AndroidManifest.xml!"
+              exit 1
+            fi
+          done
+
+          if echo "$XMLTREE" | grep -Eq "E: service "; then
+            echo "FAIL: Compiled AndroidManifest.xml declares a <service> element!"
+            exit 1
+          fi
+
+          if echo "$XMLTREE" | grep -Eq "android:debuggable.*0xffffffff"; then
+            echo "FAIL: Compiled AndroidManifest.xml has debuggable=true!"
+            exit 1
+          fi
+
+          echo "=== 4. Packaging versioned release APK and SHA-256 checksum ==="
+          cp "$APK_PATH" "${RELEASE_DIR}/Sanju-BankingSafe-v1.0.0.apk"
+          (
+            cd "$RELEASE_DIR"
+            sha256sum "Sanju-BankingSafe-v1.0.0.apk" > "SHA256SUMS-sanju.txt"
+            cat "SHA256SUMS-sanju.txt"
+          )
+
+          echo "PASS: Compiled Sanju Release APK passed apksigner + aapt2 Banking-Safe Verification!"
+
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sanju-BankingSafe-release-apk
+          path: |
+            sanju-android-app/app/build/outputs/apk/release/Sanju-BankingSafe-v1.0.0.apk
+            sanju-android-app/app/build/outputs/apk/release/SHA256SUMS-sanju.txt
+          if-no-files-found: error
