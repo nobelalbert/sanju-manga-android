@@ -46,6 +46,9 @@ class SeriesDetailActivity : AppCompatActivity() {
         binding = ActivitySeriesDetailBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        EdgeToEdgeHelper.applyTopSystemBarInset(binding.detailTopBar)
+        EdgeToEdgeHelper.applyBottomSystemBarInset(binding.detailScrollView)
+
         libraryStore = LibraryStore(this)
 
         val seriesId = intent.getStringExtra(EXTRA_SERIES_ID)

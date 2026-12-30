@@ -16,6 +16,9 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        EdgeToEdgeHelper.applyTopSystemBarInset(binding.fragmentContainer)
+        EdgeToEdgeHelper.applyBottomSystemBarInset(binding.bottomNav)
+
         if (savedInstanceState != null) {
             activeTabTag = savedInstanceState.getString(STATE_ACTIVE_TAB, TAG_EXPLORE)
         }

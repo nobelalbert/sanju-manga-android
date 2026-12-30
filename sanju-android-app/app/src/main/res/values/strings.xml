@@ -73,7 +73,7 @@
     <string name="chapter_flow_title">Smart Chapter Flow</string>
     <string name="chapter_flow_summary">%1$d%% complete • %2$d chapters</string>
     <string name="chapter_flow_dupes_removed">%1$d duplicate release(s) merged</string>
-    <string name="chapter_flow_gaps_warning">Missing in free feed: %1$s</string>
+    <string name="chapter_flow_gaps_warning">Missing chapters on MangaDex: %1$s (often due to official publisher licensing). Tap below to read the complete run on the official portal.</string>
     <string name="action_open_official_portal">Open Official Portal</string>
     <string name="group_best_flow">Group: Best Flow (Auto)</string>
     <string name="group_filter_label">Group: %1$s</string>

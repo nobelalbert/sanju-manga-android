@@ -12,12 +12,15 @@
 
         <!-- Top Navigation Bar -->
         <LinearLayout
+            android:id="@+id/detailTopBar"
             android:layout_width="match_parent"
-            android:layout_height="54dp"
+            android:layout_height="wrap_content"
+            android:minHeight="54dp"
             android:background="@color/bg_surface"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="8dp">
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="7dp">
 
             <ImageButton
                 android:id="@+id/backButton"
@@ -56,9 +59,11 @@
             android:background="@color/divider" />
 
         <androidx.core.widget.NestedScrollView
+            android:id="@+id/detailScrollView"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:clipToPadding="false"
             android:fillViewport="true">
 
             <LinearLayout

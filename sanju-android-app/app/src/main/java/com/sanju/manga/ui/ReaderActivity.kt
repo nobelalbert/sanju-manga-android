@@ -49,6 +49,9 @@ class ReaderActivity : AppCompatActivity() {
         binding = ActivityReaderBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        EdgeToEdgeHelper.applyTopSystemBarInset(binding.topHudBar)
+        EdgeToEdgeHelper.applyBottomSystemBarInset(binding.bottomHudBar)
+
         libraryStore = LibraryStore(this)
 
         val seriesId = intent.getStringExtra(EXTRA_SERIES_ID)
@@ -120,6 +123,13 @@ class ReaderActivity : AppCompatActivity() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
                 super.onScrolled(recyclerView, dx, dy)
                 updateCurrentPageFromScroll()
+                if (readingMode == ReadingMode.WEBTOON &&
+                    recyclerView.scrollState != RecyclerView.SCROLL_STATE_IDLE &&
+                    dy > 24 &&
+                    hudVisible
+                ) {
+                    setHudVisible(false)
+                }
             }
 
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
@@ -283,7 +293,7 @@ class ReaderActivity : AppCompatActivity() {
         if (urls.isEmpty()) return
 
         val nextChapter = chapters.getOrNull(currentChapterIndex + 1)
-        val maxWidth = if (dataSaverEnabled) 760 else 1280
+        val maxWidth = if (dataSaverEnabled) 1280 else 2160
 
         pageAdapter.submitPages(
             urls = urls,
@@ -376,7 +386,7 @@ class ReaderActivity : AppCompatActivity() {
             }
         }
         if (upcoming.isNotEmpty()) {
-            val maxWidth = if (dataSaverEnabled) 760 else 1280
+            val maxWidth = if (dataSaverEnabled) 1280 else 2160
             ImageLoader.prefetch(this, upcoming, maxWidth)
         }
     }
@@ -407,8 +417,15 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun toggleHud() {
-        hudVisible = !hudVisible
+        setHudVisible(!hudVisible)
+    }
+
+    private fun setHudVisible(visible: Boolean) {
+        if (hudVisible == visible) return
+        hudVisible = visible
         val targetAlpha = if (hudVisible) 1f else 0f
+        binding.topHudBar.animate().cancel()
+        binding.bottomHudBar.animate().cancel()
         if (hudVisible) {
             binding.topHudBar.visibility = View.VISIBLE
             binding.bottomHudBar.visibility = View.VISIBLE

@@ -270,7 +270,7 @@ class MangaRepository(val client: OkHttpClient = defaultClient()) {
         }
 
         // 3. Enrich with AniList metadata, rating & licensed official reader links
-        if (current.anilistId == null || current.officialLinks.isEmpty() || current.rating == null) {
+        if (current.anilistId == null || current.rating == null || current.officialLinks.size < 2) {
             val existingAnilistId = current.anilistId
             val alMatch = if (existingAnilistId != null) {
                 fetchAniListById(existingAnilistId)
@@ -302,8 +302,8 @@ class MangaRepository(val client: OkHttpClient = defaultClient()) {
     ): List<RawChapter> = withContext(Dispatchers.IO) {
         val mdId = series.mangadexId ?: loadSeriesDetails(series).mangadexId ?: return@withContext emptyList()
         val chapters = mutableListOf<RawChapter>()
-        val pageLimit = 100
-        val maxPages = 5
+        val pageLimit = 500
+        val maxPages = 10
         var offset = 0
 
         for (pageIndex in 0 until maxPages) {
@@ -312,6 +312,10 @@ class MangaRepository(val client: OkHttpClient = defaultClient()) {
                 ?.addQueryParameter("includes[]", "scanlation_group")
                 ?.addQueryParameter("contentRating[]", "safe")
                 ?.addQueryParameter("contentRating[]", "suggestive")
+                ?.addQueryParameter("includeEmptyPages", "0")
+                ?.addQueryParameter("includeExternalUrl", "1")
+                ?.addQueryParameter("includeFuturePublishAt", "0")
+                ?.addQueryParameter("includeUnavailable", "0")
                 ?.addQueryParameter("order[chapter]", "asc")
                 ?.addQueryParameter("limit", pageLimit.toString())
                 ?.addQueryParameter("offset", offset.toString())

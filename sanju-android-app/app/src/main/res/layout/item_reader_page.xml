@@ -3,8 +3,7 @@
     android:id="@+id/pageContainer"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@color/black"
-    android:minHeight="360dp">
+    android:background="@color/black">
 
     <ImageView
         android:id="@+id/pageImageView"
@@ -13,6 +12,13 @@
         android:adjustViewBounds="true"
         android:contentDescription="@null"
         android:scaleType="fitCenter" />
+
+    <LinearLayout
+        android:id="@+id/tileContainer"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:visibility="gone" />
 
     <ProgressBar
         android:id="@+id/pageProgressBar"

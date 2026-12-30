@@ -150,13 +150,77 @@ class ChapterFlowEngineTest {
 
         val withExternal = ChapterFlowEngine.curateChapters(input, includeExternalOfficial = true)
         assertEquals(3, withExternal.chapters.size)
-        assertTrue(withExternal.gaps.isEmpty())
-        assertEquals(100, withExternal.flowCompletenessPercent)
+        assertEquals(1, withExternal.gaps.size)
+        assertEquals("Ch. 1–11", withExternal.gaps[0].describe())
+        assertEquals(15, withExternal.flowCompletenessPercent)
         assertTrue(withExternal.chapters.last().isOfficialExternal)
 
         val withoutExternal = ChapterFlowEngine.curateChapters(input, includeExternalOfficial = false)
         assertEquals(2, withoutExternal.chapters.size)
         assertFalse(withoutExternal.chapters.any { it.id == "c13_ext" })
+    }
+
+    @Test
+    fun testDetectsLeadingMissingChaptersWhenStartIsAfterChapter1() {
+        val input = (151..161).map { num ->
+            rawChapter(id = "c$num", chapterRaw = num.toString(), chapterNum = num.toDouble())
+        }
+
+        val result = ChapterFlowEngine.curateChapters(input)
+
+        assertEquals(11, result.chapters.size)
+        assertEquals(1, result.gaps.size)
+        assertEquals(0, result.gaps[0].afterChapter)
+        assertEquals(151, result.gaps[0].beforeChapter)
+        assertEquals(150, result.gaps[0].missingCount)
+        assertEquals("Ch. 1–150", result.gaps[0].describe())
+        assertEquals(7, result.flowCompletenessPercent)
+    }
+
+    @Test
+    fun testSingleMissingChapter1Detected() {
+        val input = listOf(
+            rawChapter(id = "c2", chapterRaw = "2", chapterNum = 2.0),
+            rawChapter(id = "c3", chapterRaw = "3", chapterNum = 3.0),
+            rawChapter(id = "c4", chapterRaw = "4", chapterNum = 4.0)
+        )
+
+        val result = ChapterFlowEngine.curateChapters(input)
+
+        assertEquals(1, result.gaps.size)
+        assertEquals(0, result.gaps[0].afterChapter)
+        assertEquals(2, result.gaps[0].beforeChapter)
+        assertEquals(1, result.gaps[0].missingCount)
+        assertEquals("Ch. 1", result.gaps[0].describe())
+        assertEquals(75, result.flowCompletenessPercent)
+    }
+
+    @Test
+    fun testCompleteSeriesFromChapter1Has100PercentAndNoGaps() {
+        val input = listOf(
+            rawChapter(id = "c1", chapterRaw = "1", chapterNum = 1.0),
+            rawChapter(id = "c2", chapterRaw = "2", chapterNum = 2.0),
+            rawChapter(id = "c3", chapterRaw = "3", chapterNum = 3.0),
+            rawChapter(id = "c4", chapterRaw = "4", chapterNum = 4.0)
+        )
+
+        val result = ChapterFlowEngine.curateChapters(input)
+
+        assertTrue(result.gaps.isEmpty())
+        assertEquals(100, result.flowCompletenessPercent)
+    }
+
+    @Test
+    fun testOneshotOnlySeriesHas100PercentAndNoGaps() {
+        val input = listOf(
+            rawChapter(id = "os1", chapterRaw = null, chapterNum = null, title = "Oneshot Special")
+        )
+
+        val result = ChapterFlowEngine.curateChapters(input)
+
+        assertEquals(1, result.chapters.size)
+        assertTrue(result.gaps.isEmpty())
+        assertEquals(100, result.flowCompletenessPercent)
     }
 
     @Test

@@ -4,6 +4,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import androidx.recyclerview.widget.RecyclerView
 import com.sanju.manga.R
 import com.sanju.manga.data.ImageLoader
@@ -75,6 +76,13 @@ class ReaderPageAdapter(
         }
     }
 
+    override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
+        super.onViewRecycled(holder)
+        if (holder is PageViewHolder) {
+            holder.recycle()
+        }
+    }
+
     inner class PageViewHolder(
         private val binding: ItemReaderPageBinding
     ) : RecyclerView.ViewHolder(binding.root) {
@@ -90,11 +98,6 @@ class ReaderPageAdapter(
                 ViewGroup.LayoutParams.MATCH_PARENT
             }
             binding.pageContainer.layoutParams = rootParams
-            binding.pageContainer.minimumHeight = if (isWebtoon) {
-                (260 * binding.root.resources.displayMetrics.density).toInt()
-            } else {
-                0
-            }
 
             val imgParams = binding.pageImageView.layoutParams
             imgParams.width = ViewGroup.LayoutParams.MATCH_PARENT
@@ -107,34 +110,105 @@ class ReaderPageAdapter(
             binding.pageImageView.adjustViewBounds = isWebtoon
             binding.pageImageView.scaleType = ImageView.ScaleType.FIT_CENTER
 
-            loadPageImage(url, position)
+            loadPageImage(url, position, isWebtoon)
 
             binding.pageContainer.setOnClickListener {
                 onTapPage()
             }
             binding.pageRetryText.setOnClickListener {
-                loadPageImage(url, position)
+                loadPageImage(url, position, readingMode == ReadingMode.WEBTOON)
             }
         }
 
-        private fun loadPageImage(url: String, position: Int) {
+        fun recycle() {
+            binding.tileContainer.tag = null
+            binding.tileContainer.removeAllViews()
+            binding.pageImageView.tag = null
+            binding.pageImageView.setImageDrawable(null)
+        }
+
+        private fun loadPageImage(url: String, position: Int, isWebtoon: Boolean) {
             val ctx = binding.root.context
             binding.pageProgressBar.visibility = View.VISIBLE
             binding.pageRetryText.visibility = View.GONE
 
-            ImageLoader.load(
-                context = ctx,
-                url = url,
-                target = binding.pageImageView,
-                placeholderRes = 0,
-                maxWidthPx = maxWidthPx
-            ) { loaded ->
-                binding.pageProgressBar.visibility = View.GONE
-                if (loaded) {
-                    binding.pageRetryText.visibility = View.GONE
+            if (isWebtoon) {
+                binding.pageImageView.visibility = View.GONE
+                binding.pageImageView.setImageDrawable(null)
+                binding.pageImageView.tag = null
+
+                binding.tileContainer.visibility = View.VISIBLE
+                binding.tileContainer.removeAllViews()
+                binding.pageContainer.minimumHeight =
+                    (220 * ctx.resources.displayMetrics.density).toInt()
+
+                val targetWidth = if (maxWidthPx >= 1200) {
+                    maxOf(maxWidthPx, 2160)
                 } else {
-                    binding.pageRetryText.visibility = View.VISIBLE
-                    binding.pageRetryText.text = ctx.getString(R.string.reader_page_retry, position + 1)
+                    maxWidthPx
+                }
+
+                ImageLoader.loadWebtoonTiles(
+                    context = ctx,
+                    url = url,
+                    tagHost = binding.tileContainer,
+                    maxWidthPx = targetWidth
+                ) { tiles ->
+                    binding.pageProgressBar.visibility = View.GONE
+                    if (!tiles.isNullOrEmpty()) {
+                        binding.pageContainer.minimumHeight = 0
+                        binding.pageRetryText.visibility = View.GONE
+                        binding.tileContainer.removeAllViews()
+                        for (tile in tiles) {
+                            val tileView = ImageView(ctx).apply {
+                                layoutParams = LinearLayout.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT
+                                )
+                                adjustViewBounds = true
+                                scaleType = ImageView.ScaleType.FIT_CENTER
+                                contentDescription = null
+                                setImageBitmap(tile)
+                                setOnClickListener { onTapPage() }
+                            }
+                            binding.tileContainer.addView(tileView)
+                        }
+                    } else {
+                        binding.tileContainer.removeAllViews()
+                        binding.pageRetryText.visibility = View.VISIBLE
+                        binding.pageRetryText.text =
+                            ctx.getString(R.string.reader_page_retry, position + 1)
+                    }
+                }
+            } else {
+                binding.tileContainer.visibility = View.GONE
+                binding.tileContainer.removeAllViews()
+                binding.tileContainer.tag = null
+
+                binding.pageImageView.visibility = View.VISIBLE
+                binding.pageContainer.minimumHeight = 0
+
+                val targetWidth = if (maxWidthPx >= 1200) {
+                    maxOf(maxWidthPx, 1600)
+                } else {
+                    maxWidthPx
+                }
+
+                ImageLoader.load(
+                    context = ctx,
+                    url = url,
+                    target = binding.pageImageView,
+                    placeholderRes = 0,
+                    maxWidthPx = targetWidth
+                ) { loaded ->
+                    binding.pageProgressBar.visibility = View.GONE
+                    if (loaded) {
+                        binding.pageRetryText.visibility = View.GONE
+                    } else {
+                        binding.pageRetryText.visibility = View.VISIBLE
+                        binding.pageRetryText.text =
+                            ctx.getString(R.string.reader_page_retry, position + 1)
+                    }
                 }
             }
         }

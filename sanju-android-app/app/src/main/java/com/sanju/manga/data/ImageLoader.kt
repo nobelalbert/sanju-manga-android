@@ -3,7 +3,10 @@ package com.sanju.manga.data
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
 import android.util.LruCache
+import android.view.View
 import android.widget.ImageView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +25,10 @@ object ImageLoader {
     private const val MAX_DISK_CACHE_BYTES = 80L * 1024L * 1024L // 80 MB
     private const val TRIM_TARGET_BYTES = 64L * 1024L * 1024L    // Trim down to 64 MB when exceeded
     private const val MAX_BITMAP_HEIGHT_PX = 4096
+    private const val WEBTOON_SINGLE_MAX_HEIGHT_PX = 2200
+    private const val WEBTOON_TILE_HEIGHT_PX = 1800
+    private const val WEBTOON_TAIL_MERGE_PX = 200
+    private const val WIDTH_SAMPLE_TOLERANCE = 1.4f
 
     private val diskLock = Any()
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -35,6 +42,8 @@ object ImageLoader {
             }
         }
     }
+
+    private val tileCountCache: LruCache<String, Int> = LruCache(256)
 
     fun load(
         context: Context,
@@ -52,7 +61,7 @@ object ImageLoader {
             return
         }
 
-        val safeWidth = maxWidthPx.coerceIn(120, 2160)
+        val safeWidth = maxWidthPx.coerceIn(120, 2400)
         val memKey = memoryCacheKey(url, safeWidth)
         val cached = memoryCache.get(memKey)
         if (cached != null && !cached.isRecycled) {
@@ -82,10 +91,48 @@ object ImageLoader {
         }
     }
 
+    fun loadWebtoonTiles(
+        context: Context,
+        url: String?,
+        tagHost: View,
+        maxWidthPx: Int = 2160,
+        onTilesLoaded: (List<Bitmap>?) -> Unit
+    ) {
+        tagHost.tag = url
+
+        if (url.isNullOrBlank() || !url.startsWith("https://", ignoreCase = true)) {
+            onTilesLoaded(null)
+            return
+        }
+
+        val safeWidth = maxWidthPx.coerceIn(120, 2400)
+        val cachedTiles = getCachedTiles(url, safeWidth)
+        if (cachedTiles != null) {
+            onTilesLoaded(cachedTiles)
+            return
+        }
+
+        val appContext = context.applicationContext
+        val tagHostRef = WeakReference(tagHost)
+
+        ioScope.launch {
+            val tiles = fetchOrDecodeWebtoonTiles(appContext, url, safeWidth)
+            withContext(Dispatchers.Main) {
+                val host = tagHostRef.get()
+                if (host != null && host.tag == url) {
+                    val validTiles = tiles?.takeIf { list ->
+                        list.isNotEmpty() && list.all { !it.isRecycled }
+                    }
+                    onTilesLoaded(validTiles)
+                }
+            }
+        }
+    }
+
     fun prefetch(
         context: Context,
         urls: List<String>,
-        maxWidthPx: Int = 1080
+        @Suppress("UNUSED_PARAMETER") maxWidthPx: Int = 1080
     ) {
         val validUrls = urls
             .asSequence()
@@ -96,20 +143,17 @@ object ImageLoader {
         if (validUrls.isEmpty()) return
 
         val appContext = context.applicationContext
-        val safeWidth = maxWidthPx.coerceIn(120, 2160)
 
         ioScope.launch {
             for (url in validUrls) {
-                val memKey = memoryCacheKey(url, safeWidth)
-                val cached = memoryCache.get(memKey)
-                if (cached != null && !cached.isRecycled) continue
-                fetchOrDecode(appContext, url, safeWidth, memKey)
+                getOrDownloadDiskFile(appContext, url)
             }
         }
     }
 
     fun clearMemoryCache() {
         memoryCache.evictAll()
+        tileCountCache.evictAll()
     }
 
     // -------------------------------------------------------------------------
@@ -136,6 +180,179 @@ object ImageLoader {
         val decoded = decodeSampledBitmap(cacheFile, maxWidthPx, MAX_BITMAP_HEIGHT_PX) ?: return null
         memoryCache.put(memKey, decoded)
         return decoded
+    }
+
+    private fun getCachedTiles(url: String, safeWidth: Int): List<Bitmap>? {
+        val baseKey = memoryCacheKey(url, safeWidth)
+        val count = tileCountCache.get(baseKey) ?: return null
+        if (count <= 0) return null
+
+        val result = ArrayList<Bitmap>(count)
+        for (idx in 0 until count) {
+            val bmp = memoryCache.get(tileCacheKey(url, safeWidth, idx))
+            if (bmp == null || bmp.isRecycled) return null
+            result.add(bmp)
+        }
+        return result
+    }
+
+    private fun fetchOrDecodeWebtoonTiles(
+        appContext: Context,
+        url: String,
+        safeWidth: Int
+    ): List<Bitmap>? {
+        getCachedTiles(url, safeWidth)?.let { return it }
+
+        val cacheFile = getOrDownloadDiskFile(appContext, url) ?: return null
+        return decodeWebtoonTiles(cacheFile, url, safeWidth)
+    }
+
+    private fun decodeWebtoonTiles(
+        file: File,
+        url: String,
+        safeWidth: Int
+    ): List<Bitmap>? {
+        val boundsOptions = BitmapFactory.Options().apply {
+            inJustDecodeBounds = true
+        }
+        try {
+            BitmapFactory.decodeFile(file.absolutePath, boundsOptions)
+        } catch (_: Exception) {
+            return null
+        }
+
+        val srcWidth = boundsOptions.outWidth
+        val srcHeight = boundsOptions.outHeight
+        if (srcWidth <= 0 || srcHeight <= 0) {
+            // Corrupt or non-image payload in disk cache — remove so future retry can recover
+            file.delete()
+            return null
+        }
+
+        // Width-only sampling: never crush horizontal sharpness because of tall strip height
+        val widthThreshold = (safeWidth * WIDTH_SAMPLE_TOLERANCE).toInt()
+        var sampleSize = 1
+        while ((srcWidth / sampleSize) > widthThreshold) {
+            sampleSize *= 2
+        }
+
+        val baseKey = memoryCacheKey(url, safeWidth)
+
+        // Normal-height page: decode as a single crisp full-resolution ARGB_8888 bitmap
+        if ((srcHeight / sampleSize) <= WEBTOON_SINGLE_MAX_HEIGHT_PX) {
+            val tileKey = tileCacheKey(url, safeWidth, 0)
+            memoryCache.get(tileKey)?.takeIf { !it.isRecycled }?.let { cached ->
+                tileCountCache.put(baseKey, 1)
+                return listOf(cached)
+            }
+
+            val bitmap = decodeFileWithOomFallback(file, sampleSize) ?: return null
+            memoryCache.put(tileKey, bitmap)
+            tileCountCache.put(baseKey, 1)
+            return listOf(bitmap)
+        }
+
+        // Tall Webtoon / Manhwa strip: slice seamlessly with BitmapRegionDecoder
+        return try {
+            @Suppress("DEPRECATION")
+            val decoder = BitmapRegionDecoder.newInstance(file.absolutePath, false)
+                ?: throw IllegalStateException("BitmapRegionDecoder returned null")
+
+            val tiles = mutableListOf<Bitmap>()
+            val tileSrcHeight = WEBTOON_TILE_HEIGHT_PX * sampleSize
+            val tailMergeThreshold = WEBTOON_TAIL_MERGE_PX * sampleSize
+            var top = 0
+            var idx = 0
+
+            try {
+                while (top < srcHeight) {
+                    val rawBottom = (top + tileSrcHeight).coerceAtMost(srcHeight)
+                    val remaining = srcHeight - rawBottom
+                    val bottom = if (remaining in 1..tailMergeThreshold) srcHeight else rawBottom
+                    if (bottom <= top) break
+
+                    val tileKey = tileCacheKey(url, safeWidth, idx)
+                    val cachedTile = memoryCache.get(tileKey)?.takeIf { !it.isRecycled }
+                    val tileBitmap = if (cachedTile != null) {
+                        cachedTile
+                    } else {
+                        val rect = Rect(0, top, srcWidth, bottom)
+                        val decodedTile = decodeRegionWithOomFallback(decoder, rect, sampleSize)
+                            ?: throw IllegalStateException("Failed to decode tile $idx")
+                        memoryCache.put(tileKey, decodedTile)
+                        decodedTile
+                    }
+
+                    tiles.add(tileBitmap)
+                    top = bottom
+                    idx++
+                }
+            } finally {
+                decoder.recycle()
+            }
+
+            if (tiles.isEmpty()) {
+                null
+            } else {
+                tileCountCache.put(baseKey, tiles.size)
+                tiles
+            }
+        } catch (_: Exception) {
+            // Graceful fallback for formats unsupported by BitmapRegionDecoder (e.g. GIF / edge WebP)
+            val fallback = decodeSampledBitmap(file, safeWidth, MAX_BITMAP_HEIGHT_PX) ?: return null
+            val tileKey = tileCacheKey(url, safeWidth, 0)
+            memoryCache.put(tileKey, fallback)
+            tileCountCache.put(baseKey, 1)
+            listOf(fallback)
+        }
+    }
+
+    private fun decodeFileWithOomFallback(file: File, sampleSize: Int): Bitmap? {
+        val decodeOptions = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return try {
+            BitmapFactory.decodeFile(file.absolutePath, decodeOptions)
+        } catch (_: OutOfMemoryError) {
+            clearMemoryCache()
+            val fallbackOptions = BitmapFactory.Options().apply {
+                inSampleSize = (sampleSize * 2).coerceAtLeast(2)
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            try {
+                BitmapFactory.decodeFile(file.absolutePath, fallbackOptions)
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun decodeRegionWithOomFallback(
+        decoder: BitmapRegionDecoder,
+        rect: Rect,
+        sampleSize: Int
+    ): Bitmap? {
+        val tileOptions = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return try {
+            decoder.decodeRegion(rect, tileOptions)
+        } catch (_: OutOfMemoryError) {
+            clearMemoryCache()
+            val fallbackOptions = BitmapFactory.Options().apply {
+                inSampleSize = (sampleSize * 2).coerceAtLeast(2)
+                inPreferredConfig = Bitmap.Config.RGB_565
+            }
+            try {
+                decoder.decodeRegion(rect, fallbackOptions)
+            } catch (_: OutOfMemoryError) {
+                null
+            }
+        }
     }
 
     private fun getOrDownloadDiskFile(appContext: Context, url: String): File? {
@@ -221,36 +438,23 @@ object ImageLoader {
                 return null
             }
 
+            val safeWidth = maxWidthPx.coerceIn(120, 2400)
+            val widthThreshold = (safeWidth * WIDTH_SAMPLE_TOLERANCE).toInt()
             var sampleSize = 1
-            while ((srcWidth / sampleSize) > maxWidthPx || (srcHeight / sampleSize) > maxHeightPx) {
+            while ((srcWidth / sampleSize) > widthThreshold || (srcHeight / sampleSize) > maxHeightPx) {
                 sampleSize *= 2
             }
 
-            val decodeOptions = BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-
-            try {
-                BitmapFactory.decodeFile(file.absolutePath, decodeOptions)
-            } catch (_: OutOfMemoryError) {
-                clearMemoryCache()
-                val fallbackOptions = BitmapFactory.Options().apply {
-                    inSampleSize = (sampleSize * 2).coerceAtLeast(2)
-                    inPreferredConfig = Bitmap.Config.RGB_565
-                }
-                try {
-                    BitmapFactory.decodeFile(file.absolutePath, fallbackOptions)
-                } catch (_: OutOfMemoryError) {
-                    null
-                }
-            }
+            decodeFileWithOomFallback(file, sampleSize)
         } catch (_: Exception) {
             null
         }
     }
 
     private fun memoryCacheKey(url: String, maxWidthPx: Int): String = "$url#w=$maxWidthPx"
+
+    private fun tileCacheKey(url: String, maxWidthPx: Int, tileIndex: Int): String =
+        "$url#w=$maxWidthPx#tile=$tileIndex"
 
     private fun sha256Hex(input: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))

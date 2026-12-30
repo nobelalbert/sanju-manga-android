@@ -178,6 +178,7 @@
                 android:valueFrom="1"
                 android:valueTo="2"
                 app:thumbColor="@color/accent_primary"
+                app:tickVisible="false"
                 app:trackColorActive="@color/accent_primary"
                 app:trackColorInactive="@color/divider" />
 

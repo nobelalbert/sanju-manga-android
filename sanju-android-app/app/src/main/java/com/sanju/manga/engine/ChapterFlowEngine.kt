@@ -116,8 +116,8 @@ object ChapterFlowEngine {
     }
 
     /**
-     * Finds missing integer chapter ranges between consecutive integer chapter numbers >= 1,
-     * ignoring decimal extras (e.g. 12.5) and chapter 0/oneshots.
+     * Finds missing integer chapter ranges starting from Chapter 1 up through the highest
+     * integer chapter >= 1, ignoring decimal extras (e.g. 12.5) and chapter 0/oneshots.
      */
     fun detectGaps(chapters: List<CuratedChapter>): List<ChapterGap> {
         val integerChapters = chapters
@@ -130,11 +130,15 @@ object ChapterFlowEngine {
             .distinct()
             .sorted()
 
-        if (integerChapters.size < 2) {
+        if (integerChapters.isEmpty()) {
             return emptyList()
         }
 
         val gaps = mutableListOf<ChapterGap>()
+        val firstInt = integerChapters.first()
+        if (firstInt > 1) {
+            gaps.add(ChapterGap(afterChapter = 0, beforeChapter = firstInt))
+        }
         for (i in 0 until integerChapters.size - 1) {
             val current = integerChapters[i]
             val next = integerChapters[i + 1]
@@ -394,10 +398,9 @@ object ChapterFlowEngine {
             return 100
         }
 
-        val minChapter = integerChapters.first()
         val maxChapter = integerChapters.last()
-        val expectedSpan = (maxChapter - minChapter + 1).coerceAtLeast(1)
-        return ((integerChapters.size.toDouble() / expectedSpan.toDouble()) * 100.0)
+        val expectedCount = maxChapter.coerceAtLeast(1)
+        return ((integerChapters.size.toDouble() / expectedCount.toDouble()) * 100.0)
             .roundToInt()
             .coerceIn(0, 100)
     }

@@ -39,6 +39,9 @@ class PortalWebViewActivity : AppCompatActivity() {
         binding = ActivityPortalWebviewBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        EdgeToEdgeHelper.applyTopSystemBarInset(binding.portalTopBar)
+        EdgeToEdgeHelper.applyBottomSystemBarInset(binding.portalRoot)
+
         val initialUrl = intent.getStringExtra(EXTRA_URL).orEmpty()
         val initialTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { getString(R.string.app_name) }
         searchUrlTemplate = intent.getStringExtra(EXTRA_SEARCH_TEMPLATE).orEmpty()
