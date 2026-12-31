@@ -12,7 +12,17 @@ import androidx.recyclerview.widget.RecyclerView
 import com.sanju.manga.R
 import com.sanju.manga.data.ImageLoader
 import com.sanju.manga.data.LibraryStore
-import com.sanju.manga.data.MangaRepository
+import android.widget.ArrayAdapter
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ListView
+import androidx.core.widget.doAfterTextChanged
+import androidx.core.view.isVisible
+import androidx.core.view.updateLayoutParams
+import android.view.ViewGroup
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.sanju.manga.providers.*
+import kotlinx.coroutines.isActive
 import com.sanju.manga.databinding.ActivityReaderBinding
 import com.sanju.manga.engine.ChapterFlowEngine
 import com.sanju.manga.engine.UrlPolicy
@@ -30,6 +40,7 @@ class ReaderActivity : AppCompatActivity() {
     private lateinit var pageAdapter: ReaderPageAdapter
 
     private lateinit var series: MangaSeries
+    private var providerListings = emptyList<ProviderChapterListing>()
     private var chapters: List<CuratedChapter> = emptyList()
     private var currentChapterIndex: Int = 0
     private var currentPages: ChapterPages? = null
@@ -51,12 +62,20 @@ class ReaderActivity : AppCompatActivity() {
 
         EdgeToEdgeHelper.applyTopSystemBarInset(binding.topHudBar)
         EdgeToEdgeHelper.applyBottomSystemBarInset(binding.bottomHudBar)
+        val fitErrorToHud = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            binding.readerErrorLayout.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = binding.topHudBar.height
+                bottomMargin = binding.bottomHudBar.height
+            }
+        }
+        binding.topHudBar.addOnLayoutChangeListener(fitErrorToHud)
+        binding.bottomHudBar.addOnLayoutChangeListener(fitErrorToHud)
 
         libraryStore = LibraryStore(this)
 
         val seriesId = intent.getStringExtra(EXTRA_SERIES_ID)
-        val chapterId = intent.getStringExtra(EXTRA_CHAPTER_ID)
-        initialStartPage = intent.getIntExtra(EXTRA_START_PAGE, 0).coerceAtLeast(0)
+        val chapterId = savedInstanceState?.getString(EXTRA_CHAPTER_ID) ?: intent.getStringExtra(EXTRA_CHAPTER_ID)
+        initialStartPage = savedInstanceState?.getInt(EXTRA_START_PAGE) ?: intent.getIntExtra(EXTRA_START_PAGE, 0).coerceAtLeast(0)
 
         val resolvedSeries = NavigationCache.getSeries(seriesId)
             ?: seriesId?.let { libraryStore.getLibraryEntry(it)?.series }
@@ -67,6 +86,8 @@ class ReaderActivity : AppCompatActivity() {
             return
         }
         series = resolvedSeries
+        DiscoveryOrchestrator.shared.ensureDefaultProvidersRegistered(libraryStore.getOpdsCatalogUrl())
+        providerListings = NavigationCache.getProviderListings(series.id)
         chapters = NavigationCache.getChapters(series.id)
 
         if (chapters.isEmpty()) {
@@ -97,12 +118,17 @@ class ReaderActivity : AppCompatActivity() {
         setupControls()
         updateQualityButton()
         updateModeButton()
-        loadCurrentChapter(startPage = initialStartPage)
-
-        // If opened from History with only 1 fallback chapter, hydrate full chapter list in background
-        if (chapters.size <= 1) {
+        currentPageIndex = initialStartPage
+        if (providerListings.isEmpty() || chapters.none { it.id == chapterId } ||
+            (chapters.size == 1 && chapters.first().qualityScore == 0)) {
             hydrateFullChapterList(chapterId)
-        }
+        } else loadCurrentChapter(initialStartPage)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(EXTRA_CHAPTER_ID, chapters.getOrNull(currentChapterIndex)?.id)
+        outState.putInt(EXTRA_START_PAGE, currentPageIndex)
     }
 
     override fun onPause() {
@@ -163,7 +189,8 @@ class ReaderActivity : AppCompatActivity() {
 
     private fun setupControls() {
         binding.readerBackButton.setOnClickListener { finish() }
-        binding.readerRetryButton.setOnClickListener { loadCurrentChapter(currentPageIndex) }
+        binding.readerChapterSubtitle.setOnClickListener { showChapterPicker(chapters) }
+        binding.readerSourceButton.setOnClickListener { showSources() }
 
         binding.readerModeButton.setOnClickListener {
             val preservePage = currentPageIndex
@@ -215,74 +242,184 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun hydrateFullChapterList(activeChapterId: String) {
-        lifecycleScope.launch {
-            val raw = try {
-                MangaRepository.shared.fetchRawChapters(series, "en")
-            } catch (_: Exception) {
-                emptyList()
-            }
-            if (raw.isEmpty()) return@launch
-            val curated = ChapterFlowEngine.curateChapters(
-                rawChapters = raw,
-                preferredGroup = null,
-                includeExternalOfficial = true,
-                ascending = true
-            ).chapters
-            if (curated.isNotEmpty()) {
-                val newIdx = curated.indexOfFirst { it.id == activeChapterId }
-                if (newIdx >= 0) {
-                    chapters = curated
-                    currentChapterIndex = newIdx
-                    NavigationCache.putChapters(series.id, curated)
-                    updateChapterHeaderAndNavButtons()
-                    renderLoadedPages(startPage = currentPageIndex)
+        binding.readerLoadingLayout.isVisible = true
+        binding.readerErrorLayout.isVisible = false
+        binding.readerChapterSubtitle.isEnabled = false
+        binding.readerSourceButton.isEnabled = false
+        binding.prevChapterButton.isEnabled = false
+        binding.nextChapterButton.isEnabled = false
+        pageLoadJob = lifecycleScope.launch {
+            val preferred = libraryStore.getPreferredProviderId(series.id)
+            val result = try {
+                DiscoveryOrchestrator.shared.discoverChaptersAcrossProviders(series, "en", preferred)
+            } catch (_: Exception) { null }
+            if (!isActive) return@launch
+            binding.readerLoadingLayout.isVisible = false
+            val history = libraryStore.getHistory().find { it.series.id == series.id && it.chapterId == activeChapterId }
+            val number = chapters.find { it.id == activeChapterId }?.chapterNumber
+                ?: ChapterFlowEngine.parseChapterNumber(history?.chapterLabel)
+            if (result != null) {
+                providerListings = result.providerListings
+                NavigationCache.putProviderListings(series.id, providerListings)
+                val source = providerListings.find { it.providerId == preferred }
+                val options = ChapterFlowEngine.curateChapters(source?.chapters ?: result.mergedChapters).chapters
+                val match = ChapterFlowEngine.findMatchingChapter(options, number, activeChapterId)
+                binding.readerSourceButton.isEnabled = true
+                binding.readerSourceButton.setText(R.string.switch_source)
+                if (match != null) {
+                    jump(options, match, source?.providerId, initialStartPage)
+                    return@launch
                 }
             }
+            showProblem("Loading Error", "Could not resolve this chapter. Retry or choose another source.")
+            binding.readerRetryButton.setOnClickListener { hydrateFullChapterList(activeChapterId) }
         }
+    }
+
+    private fun showChapterPicker(options: List<CuratedChapter>, sourceId: String? =
+        NavigationCache.getActiveProviderId(series.id)) {
+        val search = EditText(this).apply {
+            setHint(R.string.chapter_picker)
+            setSingleLine()
+        }
+        val list = ListView(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(search)
+            addView(list, LinearLayout.LayoutParams(-1, (resources.displayMetrics.heightPixels * 0.48f).toInt()))
+        }
+        val dialog = MaterialAlertDialogBuilder(this).setTitle(series.title).setView(panel)
+            .setNegativeButton(R.string.action_cancel, null).show()
+        fun filter(query: String) {
+            val matches = options.filter { it.displayNumber.contains(query, true) || it.title.contains(query, true) }
+            list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1,
+                matches.map { "${formatChapterLabel(it)}  ${it.title}" })
+            list.setOnItemClickListener { _, _, index, _ ->
+                dialog.dismiss()
+                jump(options, matches[index], sourceId, 0)
+            }
+        }
+        filter("")
+        list.setSelection(options.indexOfFirst { it.id == chapters[currentChapterIndex].id }.coerceAtLeast(0))
+        search.doAfterTextChanged { filter(it.toString().trim()) }
+    }
+
+    private fun jump(options: List<CuratedChapter>, target: CuratedChapter, sourceId: String?, page: Int) {
+        saveCurrentProgress()
+        chapters = options
+        currentChapterIndex = options.indexOf(target)
+        NavigationCache.putChapters(series.id, options)
+        NavigationCache.putActiveProviderId(series.id, sourceId)
+        libraryStore.setPreferredProviderId(series.id, sourceId)
+        loadCurrentChapter(page)
+    }
+
+    private fun showSources(suggestions: List<FallbackAlternative> = emptyList()) {
+        val choices = suggestions + providerListings.map {
+            FallbackAlternative(it.providerId, it.providerName, it.language, it.accessRequirement,
+                ChapterFlowEngine.curateChapters(it.chapters).chapters.size, it.directUrl, reason = it.statusMessage)
+        }
+        val sources = choices.distinctBy { it.providerId to it.providerName }
+        if (sources.isEmpty()) {
+            Toast.makeText(this, "No sources available. Retry discovery.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        fun choose(source: FallbackAlternative) {
+            val listing = providerListings.find { it.providerId == source.providerId && it.providerName == source.providerName }
+                ?: providerListings.find { it.providerId == source.providerId && it.chapters.isNotEmpty() }
+            val options = ChapterFlowEngine.curateChapters(listing?.chapters.orEmpty()).chapters
+            val current = chapters[currentChapterIndex]
+            val match = ChapterFlowEngine.findMatchingChapter(options, current.chapterNumber, current.id)
+            when {
+                match != null -> jump(options, match, source.providerId, currentPageIndex)
+                options.isNotEmpty() -> {
+                    Toast.makeText(this, "Chapter unavailable here. Choose another chapter.", Toast.LENGTH_SHORT).show()
+                    showChapterPicker(options, source.providerId)
+                }
+                source.directUrl != null -> openPortal(source.directUrl, source.providerName, source.accessRequirement.label)
+                else -> Toast.makeText(this, source.reason.ifBlank { "No chapters available" }, Toast.LENGTH_LONG).show()
+            }
+        }
+        if (suggestions.size == 1) return choose(suggestions.first())
+        val visibleSources = if (suggestions.isEmpty()) sources else suggestions
+        val labels = visibleSources.map {
+            "${it.providerName} · ${it.language.uppercase()} · ${it.chapterCount} ch\n${it.accessRequirement.label}"
+        }
+        MaterialAlertDialogBuilder(this).setTitle(R.string.switch_source)
+            .setItems(labels.toTypedArray()) { _, index -> choose(visibleSources[index]) }
+            .setNegativeButton(R.string.action_cancel, null).show()
+    }
+
+    private fun openPortal(url: String, title: String, note: String) {
+        if (!UrlPolicy.isSafeHttpsUrl(url)) {
+            showProblem("Loading Error", getString(R.string.portal_blocked_non_https))
+            return
+        }
+        Toast.makeText(this, note, Toast.LENGTH_LONG).show()
+        startActivity(Intent(this, PortalWebViewActivity::class.java).apply {
+            putExtra(PortalWebViewActivity.EXTRA_URL, url)
+            putExtra(PortalWebViewActivity.EXTRA_TITLE, title)
+        })
+    }
+
+    private fun showProblem(title: String, message: String, retry: Boolean = true,
+                            suggestions: List<FallbackAlternative> = emptyList()) {
+        binding.readerErrorLayout.isVisible = true
+        binding.readerErrorLayout.scrollTo(0, 0)
+        binding.readerErrorText.text = "$title\n\n$message"
+        binding.readerRetryButton.isVisible = retry
+        binding.readerRetryButton.setText(R.string.action_retry)
+        binding.readerRetryButton.setOnClickListener { loadCurrentChapter(currentPageIndex) }
+        binding.readerSwitchButton.isVisible = retry || suggestions.isNotEmpty() || providerListings.size > 1
+        binding.readerSwitchButton.setText(if (suggestions.isEmpty()) R.string.switch_source else R.string.alternative_source)
+        binding.readerSwitchButton.setOnClickListener { showSources(suggestions) }
     }
 
     private fun loadCurrentChapter(startPage: Int) {
         val chapter = chapters.getOrNull(currentChapterIndex) ?: return
-
-        // If the chapter is an external official portal chapter, hand off to PortalWebViewActivity
-        val externalUrl = chapter.externalUrl
-        if ((chapter.isOfficialExternal || chapter.pageCount == 0) &&
-            !externalUrl.isNullOrBlank() &&
-            UrlPolicy.isSafeHttpsUrl(externalUrl)
-        ) {
-            libraryStore.markChapterRead(series.id, chapter.id)
-            val intent = Intent(this, PortalWebViewActivity::class.java).apply {
-                putExtra(PortalWebViewActivity.EXTRA_URL, externalUrl)
-                putExtra(PortalWebViewActivity.EXTRA_TITLE, "${series.title} • ${formatChapterLabel(chapter)}")
-            }
-            startActivity(intent)
-            return
-        }
-
-        updateChapterHeaderAndNavButtons()
-        binding.readerLoadingLayout.visibility = View.VISIBLE
-        binding.readerErrorLayout.visibility = View.GONE
-
         pageLoadJob?.cancel()
+        currentPages = null
+        currentPageIndex = startPage
+        pageAdapter.submitPages(emptyList(), readingMode, formatChapterLabel(chapter), null, 1080)
+        configureSlider(0, 0)
+        updatePageCounterText()
+        setHudVisible(true)
+        updateChapterHeaderAndNavButtons()
+        binding.readerChapterSubtitle.isEnabled = true
+        binding.readerSourceButton.isEnabled = true
+        binding.readerLoadingLayout.isVisible = true
+        binding.readerErrorLayout.isVisible = false
         pageLoadJob = lifecycleScope.launch {
-            val loaded = try {
-                MangaRepository.shared.fetchChapterPages(chapter.id)
-            } catch (_: Exception) {
-                ChapterPages(chapter.id, emptyList(), emptyList())
+            val result = try {
+                DiscoveryOrchestrator.shared.loadChapterContent(series, chapter, providerListings)
+            } catch (error: Exception) {
+                ChapterContentResult.LoadFailure(chapter.providerId, errorMessage = error.message ?: "Request failed")
             }
-
-            binding.readerLoadingLayout.visibility = View.GONE
-            currentPages = loaded
-
-            val urls = activeUrls(loaded)
-            if (urls.isEmpty()) {
-                binding.readerErrorLayout.visibility = View.VISIBLE
-                pageAdapter.submitPages(emptyList(), readingMode, formatChapterLabel(chapter), null, 1080)
-                return@launch
+            if (!isActive) return@launch
+            binding.readerLoadingLayout.isVisible = false
+            when (result) {
+                is ChapterContentResult.NativePages -> {
+                    val pages = ChapterPages(result.chapterId, result.pageUrls, result.dataSaverUrls)
+                    if (activeUrls(pages).isEmpty()) {
+                        showProblem("Loading Error", getString(R.string.reader_error_loading))
+                        return@launch
+                    }
+                    currentPages = pages
+                    renderLoadedPages(startPage)
+                    saveCurrentProgress()
+                }
+                is ChapterContentResult.WebPortal -> {
+                    val note = listOf(result.accessRequirement.label, result.note).filter { it.isNotBlank() }.joinToString(" · ")
+                    showProblem(result.title, note)
+                    binding.readerRetryButton.setText(R.string.action_open_official_portal)
+                    openPortal(result.url, result.title, note)
+                }
+                is ChapterContentResult.Unavailable -> showProblem("Content Unavailable / Restricted",
+                    "${result.reason}\n${result.accessRequirement.label}", false, result.fallbackSuggestions)
+                is ChapterContentResult.LoadFailure -> showProblem("Loading Error",
+                    result.httpCode?.let { "HTTP $it · " }.orEmpty() + result.errorMessage,
+                    suggestions = result.fallbackSuggestions)
             }
-
-            renderLoadedPages(startPage = startPage)
-            saveCurrentProgress()
         }
     }
 
@@ -309,6 +446,7 @@ class ReaderActivity : AppCompatActivity() {
         updatePageCounterText()
 
         binding.readerRecyclerView.post {
+            if (currentPages !== pages) return@post
             binding.readerRecyclerView.scrollToPosition(safeStart)
             prefetchUpcomingPages(safeStart)
         }
@@ -347,7 +485,9 @@ class ReaderActivity : AppCompatActivity() {
         binding.readerSeriesTitle.text = series.title
         val chLabel = formatChapterLabel(chapter)
         val chSubtitle = if (chapter.title.isNotBlank()) "$chLabel — ${chapter.title}" else chLabel
-        binding.readerChapterSubtitle.text = chSubtitle
+        binding.readerChapterSubtitle.text = "⌄  $chSubtitle"
+        binding.readerSourceButton.text = providerListings.find { it.providerId == chapter.providerId }
+            ?.providerName ?: chapter.sourceName
 
         binding.prevChapterButton.isEnabled = currentChapterIndex > 0
         binding.prevChapterButton.alpha = if (currentChapterIndex > 0) 1f else 0.45f
@@ -439,7 +579,7 @@ class ReaderActivity : AppCompatActivity() {
     }
 
     private fun saveCurrentProgress() {
-        if (!::series.isInitialized) return
+        if (!::series.isInitialized || currentPages == null) return
         val chapter = chapters.getOrNull(currentChapterIndex) ?: return
         val totalPages = pageAdapter.getPageCount().coerceAtLeast(chapter.pageCount)
         libraryStore.recordReadProgress(
@@ -448,7 +588,8 @@ class ReaderActivity : AppCompatActivity() {
             chapterLabel = formatChapterLabel(chapter),
             chapterTitle = chapter.title,
             pageIndex = currentPageIndex,
-            totalPages = totalPages
+            totalPages = totalPages,
+            chapterNumber = chapter.chapterNumber
         )
     }
 

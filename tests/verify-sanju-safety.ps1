@@ -554,7 +554,7 @@ if ($workflowExists) {
 
     $uploadsReleaseApk = (
         ($wfActive -match 'actions/upload-artifact') -and
-        ($wfActive -match 'Sanju-BankingSafe-v1\.1\.0\.apk') -and
+        ($wfActive -match 'Sanju-BankingSafe-v1\.2\.0\.apk') -and
         ($wfActive -match 'SHA256SUMS-sanju\.txt')
     )
     Assert-Check -Name 'Workflow uploads release APK artifact and SHA256SUMS-sanju.txt' -Condition $uploadsReleaseApk

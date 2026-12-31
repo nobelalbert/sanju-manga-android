@@ -52,37 +52,15 @@
                     android:textSize="13sp" />
             </LinearLayout>
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/chapterMetaText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/text_tertiary"
-                    android:textSize="11sp" />
-
-                <TextView
-                    android:id="@+id/chapterOfficialBadge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:background="@drawable/bg_badge_pill"
-                    android:backgroundTint="@color/accent_secondary_container"
-                    android:paddingHorizontal="7dp"
-                    android:paddingVertical="1dp"
-                    android:text="@string/badge_official_external"
-                    android:textColor="@color/accent_secondary"
-                    android:textSize="10sp"
-                    android:textStyle="bold"
-                    android:visibility="gone" />
+            <TextView android:id="@+id/chapterMetaText"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" android:textColor="@color/text_secondary" android:textSize="12sp"/>
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:orientation="horizontal">
+                <TextView android:id="@+id/chapterProviderBadge" style="@style/ChapterBadge"/>
+                <TextView android:id="@+id/chapterAccessBadge" style="@style/ChapterBadge"
+                    android:textColor="@color/accent_secondary"/>
+                <TextView android:id="@+id/chapterAlternativesBadge" style="@style/ChapterBadge"/>
             </LinearLayout>
         </LinearLayout>
 

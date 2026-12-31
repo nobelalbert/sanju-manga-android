@@ -1,5 +1,6 @@
 package com.sanju.manga.engine
 
+import com.sanju.manga.model.AccessRequirement
 import com.sanju.manga.model.ChapterFlowResult
 import com.sanju.manga.model.ChapterGap
 import com.sanju.manga.model.CuratedChapter
@@ -260,15 +261,17 @@ object ChapterFlowEngine {
                 candidate to score
             }
 
-            val bestPair = scored.maxWith(
-                compareBy<Pair<Candidate, Int>> { it.second }
-                    .thenBy { it.first.raw.pageCount }
-                    .thenBy { it.first.raw.publishedAt }
-                    .thenBy { it.first.raw.id }
-            )
+            // Rank access before translation quality, retaining one release per provider.
+            val releases = scored.sortedWith(
+                compareByDescending<Pair<Candidate, Int>> { it.first.raw.accessRequirement == AccessRequirement.FREE_NATIVE }
+                    .thenByDescending { it.first.raw.accessRequirement.isFreeToRead }
+                    .thenByDescending { it.second }
+                    .thenByDescending { it.first.raw.pageCount }
+                    .thenByDescending { it.first.raw.publishedAt }
+                    .thenByDescending { it.first.raw.id }
+            ).distinctBy { it.first.raw.providerId }
 
-            val best = bestPair.first
-            val bestScore = bestPair.second
+            val (best, bestScore) = releases.first()
             val alternates = (groupCandidates.size - 1).coerceAtLeast(0)
             duplicatesRemoved += alternates
 
@@ -286,7 +289,11 @@ object ChapterFlowEngine {
                     sourceName = best.raw.sourceName,
                     qualityScore = bestScore,
                     alternateCount = alternates,
-                    isOfficialExternal = best.isOfficialExternal
+                    isOfficialExternal = best.isOfficialExternal,
+                    providerId = best.raw.providerId,
+                    accessRequirement = best.raw.accessRequirement,
+                    availableProviderIds = releases.map { it.first.raw.providerId },
+                    alternateChapters = releases.drop(1).map { it.first.raw }
                 )
             )
         }
@@ -325,6 +332,17 @@ object ChapterFlowEngine {
             flowCompletenessPercent = flowCompletenessPercent,
             duplicateChaptersRemoved = duplicatesRemoved
         )
+    }
+
+    fun findMatchingChapter(
+        chapters: List<CuratedChapter>,
+        targetNumber: Double?,
+        fallbackId: String?
+    ): CuratedChapter? {
+        if (targetNumber != null) {
+            chapters.firstOrNull { it.chapterNumber == targetNumber }?.let { return it }
+        }
+        return chapters.firstOrNull { it.id == fallbackId }
     }
 
     private fun scoreCandidate(

@@ -258,10 +258,10 @@ jobs:
           fi
 
           echo "=== 4. Packaging versioned release APK and SHA-256 checksum ==="
-          cp "$APK_PATH" "${RELEASE_DIR}/Sanju-BankingSafe-v1.1.0.apk"
+          cp "$APK_PATH" "${RELEASE_DIR}/Sanju-BankingSafe-v1.2.0.apk"
           (
             cd "$RELEASE_DIR"
-            sha256sum "Sanju-BankingSafe-v1.1.0.apk" > "SHA256SUMS-sanju.txt"
+            sha256sum "Sanju-BankingSafe-v1.2.0.apk" > "SHA256SUMS-sanju.txt"
             cat "SHA256SUMS-sanju.txt"
           )
 
@@ -272,6 +272,6 @@ jobs:
         with:
           name: Sanju-BankingSafe-release-apk
           path: |
-            sanju-android-app/app/build/outputs/apk/release/Sanju-BankingSafe-v1.1.0.apk
+            sanju-android-app/app/build/outputs/apk/release/Sanju-BankingSafe-v1.2.0.apk
             sanju-android-app/app/build/outputs/apk/release/SHA256SUMS-sanju.txt
           if-no-files-found: error

@@ -2,6 +2,7 @@ package com.sanju.manga.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.sanju.manga.engine.ChapterFlowEngine
 import com.sanju.manga.engine.UrlPolicy
 import com.sanju.manga.model.HistoryEntry
 import com.sanju.manga.model.ImportedTitle
@@ -100,7 +101,8 @@ class LibraryStore(context: Context) {
         chapterLabel: String,
         chapterTitle: String,
         pageIndex: Int,
-        totalPages: Int
+        totalPages: Int,
+        chapterNumber: Double? = null
     ) {
         val now = System.currentTimeMillis()
         val safePage = pageIndex.coerceAtLeast(0)
@@ -126,6 +128,7 @@ class LibraryStore(context: Context) {
 
         // 2. Mark chapter as read.
         markChapterRead(series.id, chapterId)
+        markChapterNumberRead(series.id, chapterNumber ?: ChapterFlowEngine.parseChapterNumber(chapterLabel))
 
         // 3. Update LibraryEntry last-read fields if series is in the user's library.
         val library = loadLibraryEntries().toMutableList()
@@ -172,6 +175,49 @@ class LibraryStore(context: Context) {
             }
             prefs.edit().putString(readChaptersKey(seriesId), arr.toString()).apply()
         }
+    }
+
+    private fun normalizedNumber(number: Double?): String? =
+        number?.takeIf { it.isFinite() && it >= 0.0 }?.let { ChapterFlowEngine.formatChapterNumber(it, null) }
+
+    @Synchronized
+    fun getReadChapterNumbers(seriesId: String): Set<String> =
+        prefs.getStringSet("read_numbers_$seriesId", null)?.toSet().orEmpty()
+
+    @Synchronized
+    fun markChapterNumberRead(seriesId: String, chapterNumber: Double?) {
+        if (seriesId.isBlank()) return
+        val number = normalizedNumber(chapterNumber) ?: return
+        val current = getReadChapterNumbers(seriesId)
+        if (number !in current) {
+            prefs.edit().putStringSet("read_numbers_$seriesId", current + number).apply()
+        }
+    }
+
+    @Synchronized
+    fun isChapterRead(seriesId: String, chapterId: String, chapterNumber: Double?): Boolean {
+        if (chapterId.trim() in getReadChapterIds(seriesId)) return true
+        val number = normalizedNumber(chapterNumber) ?: return false
+        return number in getReadChapterNumbers(seriesId)
+    }
+
+    fun getOpdsCatalogUrl(): String = prefs.getString(KEY_OPDS_URL, null).orEmpty()
+
+    fun setOpdsCatalogUrl(url: String) {
+        val clean = url.trim()
+        when {
+            clean.isEmpty() -> prefs.edit().remove(KEY_OPDS_URL).apply()
+            UrlPolicy.isSafeHttpsUrl(clean) -> prefs.edit().putString(KEY_OPDS_URL, clean).apply()
+        }
+    }
+
+    fun getPreferredProviderId(seriesId: String): String? =
+        prefs.getString("preferred_provider_$seriesId", null)
+
+    fun setPreferredProviderId(seriesId: String, providerId: String?) {
+        if (seriesId.isBlank()) return
+        val clean = providerId?.trim()?.takeIf { it.isNotEmpty() }
+        prefs.edit().putString("preferred_provider_$seriesId", clean).apply()
     }
 
     @Synchronized
@@ -368,6 +414,9 @@ class LibraryStore(context: Context) {
             put("format", series.format.name)
             put("status", series.status)
             put("author", series.author)
+            put("artist", series.artist)
+            put("sourceIds", JSONObject(series.sourceIds))
+            put("discoveredByProviders", JSONArray(series.discoveredByProviders))
             put("description", series.description)
             put("tags", JSONArray(series.tags))
             series.rating?.let { put("rating", it) }
@@ -396,6 +445,12 @@ class LibraryStore(context: Context) {
 
         val altTitles = parseStringList(obj.optJSONArray("altTitles"))
         val tags = parseStringList(obj.optJSONArray("tags"))
+        val sourceIds = buildMap {
+            val ids = obj.optJSONObject("sourceIds") ?: return@buildMap
+            for (provider in ids.keys()) {
+                ids.optNullableString(provider)?.let { put(provider, it) }
+            }
+        }
 
         val officialLinks = mutableListOf<OfficialLink>()
         val linksArr = obj.optJSONArray("officialLinks")
@@ -418,6 +473,9 @@ class LibraryStore(context: Context) {
             format = format,
             status = obj.optString("status", "Ongoing"),
             author = obj.optString("author", ""),
+            artist = obj.optString("artist", ""),
+            sourceIds = sourceIds,
+            discoveredByProviders = parseStringList(obj.optJSONArray("discoveredByProviders")),
             description = obj.optString("description", ""),
             tags = tags,
             rating = obj.optNullableDouble("rating"),
@@ -467,6 +525,7 @@ class LibraryStore(context: Context) {
         private const val KEY_HISTORY = "history_entries_json"
         private const val KEY_READ_CHAPTERS_PREFIX = "read_chapters_"
         private const val KEY_DATA_SAVER = "data_saver_enabled"
+        private const val KEY_OPDS_URL = "opds_catalog_url"
         private const val KEY_READING_MODE_PREFIX = "reading_mode_"
         private const val MAX_HISTORY_ITEMS = 100
 

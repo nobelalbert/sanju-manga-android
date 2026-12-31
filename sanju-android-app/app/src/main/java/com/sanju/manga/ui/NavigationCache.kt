@@ -2,6 +2,7 @@ package com.sanju.manga.ui
 
 import com.sanju.manga.model.CuratedChapter
 import com.sanju.manga.model.MangaSeries
+import com.sanju.manga.providers.ProviderChapterListing
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -11,6 +12,21 @@ import java.util.concurrent.ConcurrentHashMap
 object NavigationCache {
     private val seriesMap = ConcurrentHashMap<String, MangaSeries>()
     private val chaptersMap = ConcurrentHashMap<String, List<CuratedChapter>>()
+
+    private val listingsMap = ConcurrentHashMap<String, List<ProviderChapterListing>>()
+    private val activeProviders = ConcurrentHashMap<String, String>()
+
+    fun putProviderListings(seriesId: String, listings: List<ProviderChapterListing>) {
+        listingsMap[seriesId] = listings
+    }
+
+    fun getProviderListings(seriesId: String): List<ProviderChapterListing> = listingsMap[seriesId].orEmpty()
+
+    fun putActiveProviderId(seriesId: String, providerId: String?) {
+        if (providerId == null) activeProviders.remove(seriesId) else activeProviders[seriesId] = providerId
+    }
+
+    fun getActiveProviderId(seriesId: String): String? = activeProviders[seriesId]
 
     fun putSeries(series: MangaSeries) {
         seriesMap[series.id] = series

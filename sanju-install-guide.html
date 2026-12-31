@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Sanju v1.0.0 — Banking-Safe Android Manga &amp; Manhwa Reader Install Guide</title>
+  <title>Sanju v1.2.0 — Banking-Safe Android Manga &amp; Manhwa Reader Install Guide</title>
   <style>
     :root {
       --bg-primary: #0e1117;
@@ -478,9 +478,9 @@
           </svg>
         </div>
         <div>
-          <h1>Sanju v1.0.0 — Banking-Safe Manga &amp; Manhwa Reader</h1>
+          <h1>Sanju v1.2.0 — Banking-Safe Manga &amp; Manhwa Reader</h1>
           <p class="hero-sub">
-            Zero-privilege Android reader (<code>com.sanju.manga</code>) engineered to coexist peacefully with mobile banking apps, Samsung Knox, and Google Play Protect.
+            Search multiple catalogs, compare chapter sources and connect your own OPDS library. On a banking device, consider the browser option before sideloading Sanju.
           </p>
         </div>
       </div>
@@ -498,6 +498,7 @@
         <a class="nav-link" href="#tier-1">2. Tier 1 Zero-Sideload</a>
         <a class="nav-link" href="#kotatsu-migration">3. Kotatsu Backup Import</a>
         <a class="nav-link" href="#samsung-install">4. Samsung Galaxy Install</a>
+        <a class="nav-link" href="#multi-source">Multi-Source &amp; OPDS</a>
         <a class="nav-link" href="#device-recovery">5. Device Recovery Steps</a>
       </nav>
     </header>
@@ -505,7 +506,7 @@
     <!-- SECTION 1: SANJU VS KOTATSU -->
     <section class="card" id="why-banking-safe">
       <div class="section-kicker violet">Section 1 · Architecture &amp; Permission Comparison</div>
-      <h2>Why Sanju v1.0.0 Is Banking-Safe vs Stock Kotatsu</h2>
+      <h2>Why Sanju v1.2.0 Is Banking-Safe vs Stock Kotatsu</h2>
       <p class="lead">
         Banking apps use Runtime Application Self-Protection (RASP), Google Play Integrity, and Samsung Knox heuristics to lock out devices hosting sideloaded apps with malware-adjacent capabilities. Sanju achieves banking compatibility strictly through <strong>minimal-privilege, sandboxed engineering</strong> — never by spoofing or evading security checks.
       </p>
@@ -515,7 +516,7 @@
           <thead>
             <tr>
               <th>Security / Risk Signal</th>
-              <th>Sanju v1.0.0 (Banking-Safe)</th>
+              <th>Sanju v1.2.0 (Banking-Safe)</th>
               <th>Stock Kotatsu (v7.x)</th>
             </tr>
           </thead>
@@ -561,7 +562,7 @@
 
       <div class="callout callout-good">
         <h3>Audited Automatically on Every Build</h3>
-        Every release build of <code>Sanju-BankingSafe-v1.0.0.apk</code> passes both pre-build manifest/Gradle checks and post-build compiled APK verification (<code>apksigner verify</code> + <code>aapt2 dump badging</code> + <code>aapt2 dump xmltree</code>) proving <code>debuggable=false</code>, <code>0</code> services, and <code>INTERNET</code>-only permissions.
+        Every release build of <code>Sanju-BankingSafe-v1.2.0.apk</code> passes both pre-build manifest/Gradle checks and post-build compiled APK verification (<code>apksigner verify</code> + <code>aapt2 dump badging</code> + <code>aapt2 dump xmltree</code>) proving <code>debuggable=false</code>, <code>0</code> services, and <code>INTERNET</code>-only permissions.
       </div>
     </section>
 
@@ -631,14 +632,25 @@
       <div class="section-kicker amber">Section 4 · Tier 2 Sandboxed Release APK</div>
       <h2>Banking-Safe APK Installation on Samsung Galaxy</h2>
       <p class="lead">
-        Follow these exact steps to install <code>Sanju-BankingSafe-v1.0.0.apk</code> cleanly without enabling Developer Options or leaving Samsung security defenses lowered.
+        Install <code>Sanju-BankingSafe-v1.2.0.apk</code> with Developer Options off. If you use banking apps, prefer the browser option above. A bank may still flag a sideloaded app.
       </p>
+
+      <div class="callout">
+        <h3>Updating in place from v1.1.0</h3>
+        Keep v1.1.0 installed. When both releases use the same persistent signing key, Android offers
+        <strong>Update</strong> for <code>com.sanju.manga</code> and keeps your library and progress.
+        A build signed with a temporary key from a different workflow run cannot update that installation.
+        If Android reports a signature conflict, cancel and obtain a release signed with the original key.
+        Uninstalling can erase your local data.
+      </div>
 
       <ol class="steps">
         <li>
           <span class="step-title">Download &amp; Verify the Signed Release Artifact</span>
           <span class="step-desc">
-            Download the <code>Sanju-BankingSafe-release-apk</code> artifact from the GitHub Actions workflow run (containing <code>Sanju-BankingSafe-v1.0.0.apk</code> and <code>SHA256SUMS-sanju.txt</code>). Never install an unsigned or debug APK.
+            Download the <code>Sanju-BankingSafe-release-apk</code> artifact from the trusted GitHub Actions workflow run.
+            Extract it and compare the output of <code>Get-FileHash .\Sanju-BankingSafe-v1.2.0.apk -Algorithm SHA256</code>
+            with <code>SHA256SUMS-sanju.txt</code>. Stop if they differ. Never install an unsigned or debug APK.
           </span>
         </li>
         <li>
@@ -650,7 +662,11 @@
         <li>
           <span class="step-title">Temporarily Pause Samsung Auto Blocker (Only If Prompted)</span>
           <span class="step-desc">
-            Open <strong>My Files &gt; Downloads</strong> and tap <code>Sanju-BankingSafe-v1.0.0.apk</code>. If Samsung <strong>Auto Blocker</strong> blocks installation: open <code>Settings &gt; Security and privacy &gt; Auto Blocker</code>, temporarily toggle it <strong>OFF</strong> solely for this install, return to <strong>My Files</strong>, and tap <strong>Install</strong>.
+            Open <strong>My Files &gt; Downloads</strong> and tap the verified <code>Sanju-BankingSafe-v1.2.0.apk</code>.
+            Choose <strong>Update</strong> for v1.1.0 or <strong>Install</strong> for a new installation.
+            If Samsung Auto Blocker prevents installation and you choose to proceed, pause it only for this verified release
+            under <code>Settings &gt; Security and privacy &gt; Auto Blocker</code>. Turn it back <strong>ON immediately</strong>
+            after the attempt, even if you cancel or installation fails.
           </span>
         </li>
         <li class="step-critical">
@@ -663,7 +679,7 @@
 
       <div class="callout">
         <h3>Optional PC Verification Before Transfer (PowerShell)</h3>
-        <div class="code-block">powershell -ExecutionPolicy Bypass -File .\tests\verify-sanju-safety.ps1 -ApkPath .\Sanju-BankingSafe-v1.0.0.apk</div>
+        <div class="code-block">powershell -ExecutionPolicy Bypass -File .\tests\verify-sanju-safety.ps1 -ApkPath .\Sanju-BankingSafe-v1.2.0.apk</div>
       </div>
 
       <ul class="checklist" aria-label="Post-install safety verification">
@@ -672,6 +688,37 @@
         <li><strong>Developer Options / USB Debugging:</strong> OFF</li>
         <li><strong>Sanju Permissions:</strong> Only <code>INTERNET</code> (no runtime prompts)</li>
       </ul>
+    </section>
+
+    <section class="card" id="multi-source">
+      <div class="section-kicker">New in v1.2.0</div>
+      <h2>Multi-Source Discovery</h2>
+      <p class="lead">
+        Search once to see matching series and each provider’s status. A catalog can identify a title
+        even if it lists zero chapters. Open the series to compare chapter sources by language, chapter
+        count and access. If one source times out or requires a subscription, check the alternatives
+        for a free native or web edition. Each provider’s access rules still apply.
+      </p>
+      <h3>Connect an OPDS catalog</h3>
+      <ol class="steps">
+        <li>
+          <span class="step-title">Get the catalog address</span>
+          <span class="step-desc">For Komga, Kavita or Suwayomi, ask your server administrator for a compatible
+            HTTPS OPDS 1.2 (Atom) feed. Use the full feed address. A server homepage or a link to a single
+            book will not work. Only use catalogs you have permission to access.</span>
+        </li>
+        <li>
+          <span class="step-title">Open Sources and choose OPDS / Server</span>
+          <span class="step-desc">Paste the feed URL and tap <strong>Save</strong>. Treat private catalog URLs as sensitive.
+            To disconnect the catalog, reopen this dialog and tap <strong>Clear</strong>.</span>
+        </li>
+        <li>
+          <span class="step-title">Search for a title from your library</span>
+          <span class="step-desc">Check the OPDS results and open a matching series. Reading options depend on the
+            links supplied by your feed. If the catalog is unavailable, confirm that your phone can reach
+            the server over HTTPS and that the feed is accessible without an interactive sign-in.</span>
+        </li>
+      </ol>
     </section>
 
     <!-- SECTION 5: DEVICE RECOVERY STEPS -->
@@ -711,14 +758,14 @@
         <li>
           <span class="step-title">Going Forward</span>
           <span class="step-desc">
-            Prefer <strong>Tier 1 (Android Private DNS + Play Store browser)</strong> with zero sideloading whenever possible. When installing verified release-signed <strong>Sanju v1.0.0</strong>, always turn <strong>Samsung Auto Blocker right back ON</strong> immediately after installation completes.
+            Prefer <strong>Tier 1 (Android Private DNS + Play Store browser)</strong> with zero sideloading whenever possible. When installing verified release-signed <strong>Sanju v1.2.0</strong>, always turn <strong>Samsung Auto Blocker right back ON</strong> immediately after installation completes.
           </span>
         </li>
       </ol>
     </section>
 
     <footer>
-      Sanju Banking-Safe Android Manga &amp; Manhwa Reader (<code>com.sanju.manga</code> v1.0.0) · Enforces the Banking-Safe Mobile Engineering Standard
+      Sanju Banking-Safe Android Manga &amp; Manhwa Reader (<code>com.sanju.manga</code> v1.2.0) · Enforces the Banking-Safe Mobile Engineering Standard
     </footer>
   </main>
 </body>

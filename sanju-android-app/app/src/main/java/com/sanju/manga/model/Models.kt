@@ -69,8 +69,19 @@ data class MangaSeries(
     val year: Int? = null,
     val primarySource: String = "MangaDex",
     val officialLinks: List<OfficialLink> = emptyList(),
-    val totalChaptersHint: Int? = null
+    val totalChaptersHint: Int? = null,
+    val artist: String = "",
+    val sourceIds: Map<String, String> = emptyMap(),
+    val discoveredByProviders: List<String> = emptyList()
 )
+
+enum class AccessRequirement(val label: String, val isFreeToRead: Boolean) {
+    FREE_NATIVE("Free · Native", true),
+    FREE_WEB("Free · Web", true),
+    WAIT_UNTIL_FREE("Free / Wait-Until-Free", false),
+    SUBSCRIPTION_OR_PAYWALL("Subscription / Paywall", false),
+    API_UNAVAILABLE("No Public Chapter API", false)
+}
 
 data class RawChapter(
     val id: String,
@@ -83,7 +94,9 @@ data class RawChapter(
     val pageCount: Int,
     val externalUrl: String?,
     val publishedAt: String,
-    val sourceName: String = "MangaDex"
+    val sourceName: String = "MangaDex",
+    val providerId: String = "mangadex",
+    val accessRequirement: AccessRequirement = AccessRequirement.FREE_NATIVE
 )
 
 data class ChapterGap(
@@ -113,7 +126,23 @@ data class CuratedChapter(
     val sourceName: String,
     val qualityScore: Int,
     val alternateCount: Int = 0,
-    val isOfficialExternal: Boolean = false
+    val isOfficialExternal: Boolean = false,
+    val providerId: String = "mangadex",
+    val accessRequirement: AccessRequirement = AccessRequirement.FREE_NATIVE,
+    val availableProviderIds: List<String> = listOf(providerId),
+    val alternateChapters: List<RawChapter> = emptyList()
+)
+
+data class ProviderChapterSummary(
+    val providerId: String,
+    val providerName: String,
+    val chapterCount: Int,
+    val accessRequirement: AccessRequirement,
+    val language: String = "en",
+    val statusMessage: String = "Online",
+    val isAvailable: Boolean = true,
+    val directUrl: String? = null,
+    val apiLimitationNote: String? = null
 )
 
 data class ChapterFlowResult(

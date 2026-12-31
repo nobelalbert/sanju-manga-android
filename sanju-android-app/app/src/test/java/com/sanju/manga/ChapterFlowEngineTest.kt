@@ -1,6 +1,7 @@
 package com.sanju.manga
 
 import com.sanju.manga.engine.ChapterFlowEngine
+import com.sanju.manga.model.AccessRequirement
 import com.sanju.manga.model.RawChapter
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -9,6 +10,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChapterFlowEngineTest {
+
+    @Test
+    fun freeNativeWinsEvenWhenPreferredGroupRequiresWaitingAndSwitchKeepsNumber() {
+        val waiting = rawChapter("wait", "12.5", group = "Preferred", pages = 50)
+            .copy(providerId = "wait", accessRequirement = AccessRequirement.WAIT_UNTIL_FREE)
+        val native = rawChapter("free", "12.5", pages = 5)
+            .copy(providerId = "native", accessRequirement = AccessRequirement.FREE_NATIVE)
+        val selected = ChapterFlowEngine.curateChapters(listOf(waiting, native), preferredGroup = "Preferred")
+            .chapters.single()
+        assertEquals(native.id, selected.id)
+        assertEquals(listOf("native", "wait"), selected.availableProviderIds)
+        assertEquals(listOf(waiting), selected.alternateChapters)
+
+        val otherFeed = ChapterFlowEngine.curateChapters(
+            listOf(rawChapter("free", "12").copy(providerId = "wait"), waiting)
+        ).chapters
+        val match = ChapterFlowEngine.findMatchingChapter(otherFeed, selected.chapterNumber, selected.id)
+        assertEquals(waiting.id, match?.id)
+    }
 
     private fun rawChapter(
         id: String,

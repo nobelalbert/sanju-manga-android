@@ -15,7 +15,7 @@
     <string name="chip_manga">Manga</string>
     <string name="chip_manhua">Manhua</string>
     <string name="chip_trending">Trending</string>
-    <string name="explore_status_default">Live catalog • MangaDex + AniList + Jikan</string>
+    <string name="explore_status_default">Exploring enabled sources…</string>
     <string name="explore_status_searching">Searching \"%1$s\"…</string>
     <string name="explore_status_results">Showing %1$d titles</string>
     <string name="explore_empty_title">No titles found</string>
@@ -73,7 +73,7 @@
     <string name="chapter_flow_title">Smart Chapter Flow</string>
     <string name="chapter_flow_summary">%1$d%% complete • %2$d chapters</string>
     <string name="chapter_flow_dupes_removed">%1$d duplicate release(s) merged</string>
-    <string name="chapter_flow_gaps_warning">Missing chapters on MangaDex: %1$s (often due to official publisher licensing). Tap below to read the complete run on the official portal.</string>
+    <string name="chapter_flow_gaps_warning">Missing from this list: %1$s. Check other sources for availability.</string>
     <string name="action_open_official_portal">Open Official Portal</string>
     <string name="group_best_flow">Group: Best Flow (Auto)</string>
     <string name="group_filter_label">Group: %1$s</string>
@@ -115,4 +115,11 @@
     <string name="cd_https_lock">Secure HTTPS</string>
     <string name="cd_reading_mode">Switch reading mode</string>
     <string name="cd_shield">Banking-safe shield</string>
+    <string name="unified">Unified</string>
+    <string name="by_source">By Source</string>
+    <string name="view_all">View all</string>
+    <string name="opds_server">OPDS / Server</string>
+    <string name="switch_source">Switch Source</string>
+    <string name="alternative_source">Switch to Alternative Source</string>
+    <string name="chapter_picker">Find a chapter by number or title</string>
 </resources>

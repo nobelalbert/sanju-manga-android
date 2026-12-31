@@ -38,15 +38,18 @@
     </LinearLayout>
 
     <!-- Error Overlay -->
-    <LinearLayout
+    <ScrollView
         android:id="@+id/readerErrorLayout"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="28dp"
+        android:layout_height="match_parent"
+        android:fillViewport="true"
         android:visibility="gone">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="20dp">
 
         <ImageView
             android:layout_width="40dp"
@@ -72,7 +75,11 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
             android:text="@string/action_retry" />
-    </LinearLayout>
+        <com.google.android.material.button.MaterialButton android:id="@+id/readerSwitchButton"
+            style="@style/Widget.Sanju.Button.Tonal" android:layout_width="wrap_content"
+            android:layout_height="wrap_content" android:text="@string/switch_source"/>
+        </LinearLayout>
+    </ScrollView>
 
     <!-- Top HUD Bar -->
     <LinearLayout
@@ -114,12 +121,20 @@
 
             <TextView
                 android:id="@+id/readerChapterSubtitle"
+                android:paddingVertical="4dp"
+                android:background="?attr/selectableItemBackground"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/text_secondary"
                 android:textSize="12sp" />
+            <com.google.android.material.button.MaterialButton android:id="@+id/readerSourceButton"
+                style="@style/Widget.Sanju.Button.Tonal" android:layout_width="wrap_content"
+                android:layout_height="34dp" android:maxLines="1" android:ellipsize="end"
+                android:insetTop="0dp" android:insetBottom="0dp"
+                android:paddingHorizontal="8dp" android:paddingVertical="0dp"
+                android:textColor="@color/accent_secondary" android:textSize="12sp"/>
         </LinearLayout>
 
         <com.google.android.material.button.MaterialButton

@@ -102,6 +102,11 @@
                             android:textSize="19sp"
                             android:textStyle="bold" />
 
+                        <TextView android:id="@+id/detailAltTitlesText"
+                            android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp" android:textSize="13sp"
+                            android:ellipsize="end" android:maxLines="2" android:textColor="@color/text_secondary"/>
+
                         <TextView
                             android:id="@+id/detailAuthorText"
                             android:layout_width="match_parent"
@@ -178,7 +183,11 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <!-- Primary Action Buttons -->
+                <TextView android:id="@+id/detailProgressText"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="14dp" android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_card_rounded" android:padding="10dp"
+                    android:textColor="@color/accent_secondary" android:textSize="13sp"/>
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/primaryReadButton"
                     style="@style/Widget.Sanju.Button.Primary"
@@ -265,7 +274,16 @@
                         android:visibility="gone" />
                 </LinearLayout>
 
-                <!-- Smart Chapter Flow Card -->
+                <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:paddingHorizontal="12dp" android:scrollbars="none">
+                    <com.google.android.material.chip.ChipGroup android:id="@+id/sourcesChipGroup"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        app:selectionRequired="true" app:singleLine="true" app:singleSelection="true"/>
+                </HorizontalScrollView>
+                <LinearLayout android:id="@+id/fallbackBanner" android:orientation="vertical"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="12dp" android:padding="12dp"
+                    android:background="@drawable/bg_card_rounded" android:visibility="gone"/>
                 <LinearLayout
                     android:id="@+id/chapterFlowCard"
                     android:layout_width="match_parent"

@@ -14,7 +14,16 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
 import com.sanju.manga.R
-import com.sanju.manga.data.MangaRepository
+import com.sanju.manga.data.LibraryStore
+import com.sanju.manga.providers.DiscoveryOrchestrator
+import com.sanju.manga.providers.ProviderSearchSection
+import com.sanju.manga.providers.ProviderRegistry
+import com.sanju.manga.providers.ProviderStatus
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import androidx.core.view.isVisible
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.isActive
 import com.sanju.manga.databinding.FragmentExploreBinding
 import com.sanju.manga.engine.UrlPolicy
 import com.sanju.manga.model.MangaSeries
@@ -29,6 +38,18 @@ class ExploreFragment : Fragment() {
     private val binding get() = _binding!!
 
     private lateinit var adapter: SeriesGridAdapter
+
+    private lateinit var sectionsAdapter: ProviderSectionAdapter
+    private val discovery = DiscoveryOrchestrator.shared
+    private var settingsAtLoad: Pair<String, List<String>>? = null
+
+    private fun sourceSettings() = LibraryStore(requireContext()).getOpdsCatalogUrl() to
+        ProviderRegistry.shared.getAllAdapters().filter { ProviderRegistry.shared.isProviderEnabled(it.id) }.map { it.id }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (!hidden && _binding != null && settingsAtLoad != sourceSettings()) loadCatalog(true, true)
+    }
 
     private var selectedFormat: SeriesFormat? = null
     private var trendingOnly: Boolean = false
@@ -52,6 +73,15 @@ class ExploreFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
+        discovery.ensureDefaultProvidersRegistered(LibraryStore(requireContext()).getOpdsCatalogUrl())
+        sectionsAdapter = ProviderSectionAdapter(::openSeriesDetail, ::showProviderGrid)
+        binding.bySourceRecyclerView.layoutManager = LinearLayoutManager(requireContext())
+        binding.bySourceRecyclerView.adapter = sectionsAdapter
+        binding.searchModeGroup.setOnCheckedStateChangeListener { _, _ -> updateMode() }
+        binding.swipeRefresh.setOnChildScrollUpCallback { _, _ ->
+            val list = if (binding.bySourceRecyclerView.isVisible) binding.bySourceRecyclerView else binding.seriesRecyclerView
+            list.canScrollVertically(-1)
+        }
         adapter = SeriesGridAdapter(onSeriesClick = { series -> openSeriesDetail(series) })
         binding.seriesRecyclerView.layoutManager = GridLayoutManager(requireContext(), 3)
         binding.seriesRecyclerView.adapter = adapter
@@ -64,7 +94,7 @@ class ExploreFragment : Fragment() {
             ContextCompat.getColor(requireContext(), R.color.bg_card)
         )
         binding.swipeRefresh.setOnRefreshListener {
-            loadCatalog(reset = true)
+            loadCatalog(reset = true, force = true)
         }
 
         setupSearch()
@@ -90,6 +120,7 @@ class ExploreFragment : Fragment() {
                 val sanitized = UrlPolicy.sanitizeSearchQuery(raw)
                 if (sanitized == currentQuery) return
                 currentQuery = sanitized
+                loadJob?.cancel()
 
                 searchDebounceJob?.cancel()
                 searchDebounceJob = viewLifecycleOwner.lifecycleScope.launch {
@@ -159,19 +190,44 @@ class ExploreFragment : Fragment() {
         loadCatalog(reset = true)
     }
 
-    private fun loadCatalog(reset: Boolean) {
+    private fun showProviderGrid(section: ProviderSearchSection) {
+        val grid = RecyclerView(requireContext()).apply {
+            layoutManager = GridLayoutManager(context, 3)
+            this.adapter = SeriesGridAdapter(::openSeriesDetail).apply { submitSeries(section.results) }
+        }
+        MaterialAlertDialogBuilder(requireContext()).setTitle(section.providerName)
+            .setView(grid).setNegativeButton(android.R.string.cancel, null).show()
+    }
+
+    private fun updateMode() {
+        binding.searchModeGroup.isVisible = currentQuery.isNotEmpty()
+        val grouped = currentQuery.isNotEmpty() && binding.bySourceChip.isChecked
+        binding.bySourceRecyclerView.isVisible = grouped
+        binding.seriesRecyclerView.isVisible = !grouped
+        binding.emptyStateLayout.isVisible = !binding.inlineProgress.isVisible &&
+            (if (grouped) sectionsAdapter.itemCount == 0 else loadedCount == 0)
+    }
+
+    private fun loadCatalog(reset: Boolean, force: Boolean = false) {
+        searchDebounceJob?.cancel()
         if (reset) {
             loadJob?.cancel()
             currentOffset = 0
             loadedCount = 0
             isLoadingMore = false
+            binding.loadMoreButton.isVisible = false
+            sectionsAdapter.submit(emptyList())
+            adapter.submitSeries(emptyList())
         } else {
             isLoadingMore = true
             binding.loadMoreButton.isEnabled = false
             binding.loadMoreButton.text = getString(R.string.loading)
         }
 
+        binding.statusDot.backgroundTintList = android.content.res.ColorStateList.valueOf(
+            requireContext().getColor(R.color.accent_secondary))
         binding.inlineProgress.visibility = View.VISIBLE
+        updateMode()
         binding.emptyStateLayout.visibility = View.GONE
         binding.statusText.text = if (currentQuery.isNotEmpty()) {
             getString(R.string.explore_status_searching, currentQuery)
@@ -179,32 +235,27 @@ class ExploreFragment : Fragment() {
             getString(R.string.explore_status_default)
         }
 
+        settingsAtLoad = sourceSettings()
         val querySnapshot = currentQuery
         val formatSnapshot = selectedFormat
         val trendingSnapshot = trendingOnly
         val offsetSnapshot = currentOffset
 
         loadJob = viewLifecycleOwner.lifecycleScope.launch {
-            val results: List<MangaSeries> = try {
+            var sections = emptyList<ProviderSearchSection>()
+            val results = try {
                 if (querySnapshot.isNotEmpty()) {
-                    MangaRepository.shared.searchUnified(
-                        query = querySnapshot,
-                        formatFilter = formatSnapshot,
-                        limit = PAGE_LIMIT
-                    )
+                    val search = discovery.searchAllProviders(querySnapshot, formatSnapshot, forceRefresh = force)
+                    sections = search.providerSections
+                    search.deduplicatedSeries
                 } else {
-                    MangaRepository.shared.discover(
-                        formatFilter = formatSnapshot,
-                        trendingOnly = trendingSnapshot,
-                        offset = offsetSnapshot,
-                        limit = PAGE_LIMIT
-                    )
+                    discovery.discoverCatalog(formatSnapshot, trendingSnapshot, offsetSnapshot, PAGE_LIMIT, force)
                 }
             } catch (_: Exception) {
                 emptyList()
             }
-
-            if (_binding == null) return@launch
+            if (!isActive || _binding == null) return@launch
+            sectionsAdapter.submit(sections)
 
             binding.swipeRefresh.isRefreshing = false
             binding.inlineProgress.visibility = View.GONE
@@ -223,7 +274,7 @@ class ExploreFragment : Fragment() {
             }
 
             val isEmpty = loadedCount == 0
-            binding.emptyStateLayout.visibility = if (isEmpty) View.VISIBLE else View.GONE
+            updateMode()
             binding.loadMoreButton.visibility =
                 if (!isEmpty && querySnapshot.isEmpty() && results.size >= PAGE_LIMIT / 2) {
                     View.VISIBLE
@@ -231,7 +282,15 @@ class ExploreFragment : Fragment() {
                     View.GONE
                 }
 
-            binding.statusText.text = if (isEmpty) {
+            binding.statusText.text = if (sections.isNotEmpty()) {
+                val online = sections.count { it.status.isHealthy }
+                val errors = sections.count { !it.status.isHealthy &&
+                    it.status != ProviderStatus.NOT_CONFIGURED && it.status != ProviderStatus.NO_PUBLIC_API }
+                binding.statusDot.backgroundTintList = android.content.res.ColorStateList.valueOf(
+                    requireContext().getColor(if (errors == 0) R.color.accent_secondary else R.color.status_warning))
+                "$loadedCount titles across $online/${sections.size} sources" +
+                    if (errors == 0) "" else " · $errors error" + if (errors == 1) "" else "s"
+            } else if (isEmpty) {
                 getString(R.string.explore_empty_title)
             } else {
                 val filterLabel = when {
